@@ -1,6 +1,7 @@
 # Steam Workshop Publishing Guide — Missile Route 1.0.0
 
 - **Mod Name**: `Missile Route`
+- **Steam Workshop Item**: https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810 (`3863395810`)
 - **Plugin ID (BepInEx GUID)**: `com.atlas8m.seapower.missileroute`
 - **Source Repository**: https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route
 - **Config File**: `BepInEx/config/com.atlas8m.seapower.missileroute.cfg`
@@ -79,15 +80,15 @@ Plan realistic multi-waypoint cruise missile routes, multi-axis synchronized Tim
 Works with [b]vanilla Sea Power[/b], [b]Red Storm Arsenal (RSA)[/b], and other community weapon packs using standard designations:
 [list]
 [*][b]Datalink Closed-Loop Tracking (up to 12 WPs + Elastic TOT)[/b]: [b]AGM-158C / RGM-158C LRASM[/b], [b]RGM-109M MST / Block IV–Va[/b], [b]RGM-184A NSM[/b], [b]AGM-84K SLAM-ER[/b], [b]AGM-84N Harpoon Block II+[/b] (any supported weapon with mid-course correction enabled).
-[*][b]Open-Loop INS / GPS (up to 12 WPs, no in-flight retargeting)[/b]: Stock/RSA [b]TLAM-C / TASM[/b] (`RGM/UGM-109B/C`), [b]Harpoon Block II (84L)[/b] (fixed-cruise turbojet, pre-launch TOT stagger only).
-[*][b]Harpoon Block 1C (RGM/AGM/UGM-84D)[/b]: Realistic [b]3-waypoint hardware limit[/b], open-loop INS, fixed-cruise (no mid-course speed throttling). Straight-line Harpoon Block 1A/1B (`84A/B/C`) remain excluded.
+[*][b]Open-Loop INS / GPS (up to 12 WPs, no in-flight retargeting)[/b]: Stock/RSA [b]TLAM-C / TASM[/b] (RGM/UGM-109B/C), [b]Harpoon Block II (84L)[/b] (fixed-cruise turbojet, pre-launch TOT stagger only).
+[*][b]Harpoon Block 1C (RGM/AGM/UGM-84D)[/b]: Realistic [b]3-waypoint hardware limit[/b], open-loop INS, fixed-cruise (no mid-course speed throttling). Straight-line Harpoon Block 1A/1B (84A/B/C) remain excluded.
 [/list]
 
 [h2]Compatibility & Configuration[/h2]
 [list]
 [*][b]AutoTOT[/b]: Routed strikes automatically bypass AutoTOT without interfering with normal straight-line orders.
 [*][b]SATCOM (AC Pack)[/b]: Compatible; yields during SATCOM target initialization and retarget refreshes.
-[*][b]Red Storm Arsenal (RSA)[/b]: Includes optional runtime-only compatibility fixes (zero third-party files modified, load-order independent) for RSA air-launched `usn_agm_158c` / `usn_agm_84n` blue-side datalink and `usn_agm_158c` / `usn_rgm_158c` sea-skimming search altitude. Toggleable anytime in [code]BepInEx/config/com.atlas8m.seapower.missileroute.cfg[/code].
+[*][b]Red Storm Arsenal (RSA)[/b]: Includes optional runtime-only compatibility fixes (zero third-party files modified, load-order independent) for RSA air-launched [i]usn_agm_158c[/i] / [i]usn_agm_84n[/i] blue-side datalink and [i]usn_agm_158c[/i] / [i]usn_rgm_158c[/i] sea-skimming search altitude. Toggleable anytime in [i]BepInEx/config/com.atlas8m.seapower.missileroute.cfg[/i].
 [*][b]Save / Load[/b]: Active missile routes, dynamic packages, and queued tasks serialize with mission saves.
 [/list]
 
@@ -97,10 +98,10 @@ Works with [b]vanilla Sea Power[/b], [b]Red Storm Arsenal (RSA)[/b], and other c
 [*][b]前置要求[/b]：需要订阅并安装 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459]Keel[/url]（亦兼容旧版 Anchor Chain），在 Mod 管理器同时勾选后[b]完全重启游戏[/b]；无需调整 Mod 排序，原版与 RSA / B-1B 等 Mod 均可直接使用。
 [*][b]开源仓库（MIT）[/b]：[url=https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route]https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route[/url]
 [*][b]核心功能[/b]：战术地图左下角点击 [b]Missile Route +[/b] 打开面板（可拖动/缩放 75%–175%）；支持最多 [b]20 个同时打击目标（T1–T20）[/b]、多弹种混打（[b]All Mix[/b]）、[b]1–8 方向[/b]可调扇区（[b]10°–360°[/b] 与朝向旋转、[b]5/10/15/20/30 nm[/b] 末端环）、空射多机队零等待折线补时，以及 300+ 枚大波次分帧优化与 [b]Flt[/b] 在飞叠层一键开关。
-[*][b]动态追踪与拟真分级[/b]：带数据链弹种（LRASM / MST / NSM / SLAM-ER / 鱼叉 Block II+ `84N`）启用 12 秒蓝方战争迷雾门控动态打击包（丢目标自动冻结、EMA 阻尼、弹性 TOT、解析解向外延迟折线、末端极速冲刺）；老式无数据链 TLAM-C / TASM 保持纯开环；鱼叉按真实型号分层（`84D` 限 3 航点定速开环、`84L` 12 航点定速开环、`84N` 双向数据链，排除直飞 `84A/B/C`）。
-[*][b]内置零冲突 RSA 兼容[/b]：不含任何第三方 INI 文件，仅在运行时为 RSA 空射 LRASM / `AGM-84N` 补齐蓝方数据链与掠海搜索高度（可在 [code]BepInEx/config/com.atlas8m.seapower.missileroute.cfg[/code] 中随时开关）。
+[*][b]动态追踪与拟真分级[/b]：带数据链弹种（LRASM / MST / NSM / SLAM-ER / 鱼叉 Block II+ 84N）启用 12 秒蓝方战争迷雾门控动态打击包（丢目标自动冻结、EMA 阻尼、弹性 TOT、解析解向外延迟折线、末端极速冲刺）；老式无数据链 TLAM-C / TASM 保持纯开环；鱼叉按真实型号分层（84D 限 3 航点定速开环、84L 12 航点定速开环、84N 双向数据链，排除直飞 84A/B/C）。
+[*][b]内置零冲突 RSA 兼容[/b]：不含任何第三方 INI 文件，仅在运行时为 RSA 空射 LRASM / AGM-84N 补齐蓝方数据链与掠海搜索高度（可在 [i]BepInEx/config/com.atlas8m.seapower.missileroute.cfg[/i] 中随时开关）。
 [/list]
 
 [h2]Troubleshooting / 反馈问题[/h2]
-If the button does not appear, confirm [b]Keel[/b] is set up (`KeelSetup.exe`) and press [b]Ctrl+Shift+K[/b] in-game. When reporting issues on [url=https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route/issues]GitHub Issues[/url], please include [code]BepInEx/LogOutput.log[/code], [code]Player.log[/code], and your enabled mod list.
+If the button does not appear, confirm [b]Keel[/b] is set up (KeelSetup.exe) and press [b]Ctrl+Shift+K[/b] in-game. When reporting issues on [url=https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route/issues]GitHub Issues[/url], please include [i]BepInEx/LogOutput.log[/i], [i]Player.log[/i], and your enabled mod list.
 ```

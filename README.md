@@ -2,6 +2,7 @@
 
 Plan realistic multi-waypoint cruise missile routes, multi-axis synchronized Time-on-Target (TOT) salvos, and closed-loop moving-fleet strikes directly on the 2D Tactical Display in **Sea Power: Naval Combat in the Missile Age** — for surface ships, submarines, and airborne aircraft.
 
+- **Steam Workshop**: [Missile Route (`3863395810`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810)
 - **Plugin ID (BepInEx GUID)**: `com.atlas8m.seapower.missileroute`
 - **Version**: `1.0.0` (tested against Sea Power `0.9.x`, BepInEx 5)
 - **Requirement**: [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) (also compatible with legacy Anchor Chain `3380210757`)
@@ -50,7 +51,7 @@ VerboseLogging = false
 ## Installation (Players)
 
 1. Subscribe to **[Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459)** and run `KeelSetup.exe` if you have not set up BepInEx yet.
-2. Subscribe to **Missile Route** on the Steam Workshop (or build from source below).
+2. Subscribe to **[Missile Route](https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810)** on the Steam Workshop (or build from source below).
 3. Enable both **Keel** and **Missile Route** in Sea Power's **Mods** menu and **fully restart the game**.
 
 ## Building & Testing from Source
@@ -98,6 +99,7 @@ See [docs/STEAM_WORKSHOP.md](docs/STEAM_WORKSHOP.md) for the Workshop publishing
 
 **Missile Route** 是面向《Sea Power: Naval Combat in the Missile Age》的巡航导弹航路规划与多方向同步打击插件，支持水面舰艇、潜艇与在空载机（`[Air]`）：
 
+- **Steam 创意工坊**：[Missile Route (`3863395810`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810)
 - **前置要求**：安装并启用 [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459)（亦兼容旧版 Anchor Chain），在 Mod 管理器同时勾选 **Keel** 与 **Missile Route** 后**完全重启游戏**；不挑 Mod 排序，不含任何第三方 INI 文件。
 - **核心能力**：战术地图左下角点击 **Missile Route +** 打开面板（`::` 可拖动、`75%–175%` 缩放）；支持最多 **20 个独立目标（T1–T20）**、**All Mix** 混打、**1–8 方向**可调扇区（`10°–360°`、`5/10/15/20/30 nm` 末端环）、空射多机队零等待折线补时、300+ 发大波次分帧优化与 **Flt** 在飞叠层开关。
 - **动态追踪与拟真分层**：带数据链弹种（LRASM / MST / NSM / SLAM-ER / 鱼叉 Block II+ `84N`）启用 12 秒蓝方战争迷雾门控动态打击包（丢目标冻结、EMA 阻尼、弹性 TOT、解析解向外折线、末端全速冲刺）；老式 TLAM-C / TASM 保持纯开环；鱼叉按真实型号分层（`84D` 限 3 航点定速开环、`84L` 12 航点定速开环、`84N` 双向数据链）。
