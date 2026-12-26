@@ -1,0 +1,14 @@
+# Build and test intermediates
+temp/
+dist/
+bin/
+obj/
+*.dll
+*.pdb
+*.zip
+*.user
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

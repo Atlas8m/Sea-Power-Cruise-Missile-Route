@@ -1,0 +1,207 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,6,6,38"
+        Background="#F016242C" BorderBrush="#5C8590" BorderThickness="1" CornerRadius="4">
+    <Border.Resources>
+        <Style x:Key="Tool" TargetType="Button">
+            <Setter Property="Foreground" Value="#ECF4F3"/>
+            <Setter Property="Background" Value="#2D424D"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}"
+                                CornerRadius="2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.82"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.38"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MiniTool" TargetType="Button">
+            <Setter Property="Foreground" Value="#ECF4F3"/>
+            <Setter Property="Background" Value="#2D424D"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="5,1"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}"
+                                CornerRadius="2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.82"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.35"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowToggle" TargetType="Button">
+            <Setter Property="Foreground" Value="#ECF4F3"/>
+            <Setter Property="Background" Value="#243842"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}"
+                                CornerRadius="2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.86"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.40"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Border.Resources>
+    <StackPanel Margin="5">
+        <Grid x:Name="HeaderDragBar" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="DragHandle" Grid.Column="0" Background="#243842" CornerRadius="2"
+                    Padding="4,2" Margin="0,0,4,0" VerticalAlignment="Center">
+                <TextBlock Text="::" FontSize="11" FontWeight="Bold" Foreground="#98B8C0"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <Button x:Name="TogglePanel" Grid.Column="1" Style="{StaticResource Tool}" Content="Missile Route  +"
+                    Margin="0" Padding="7,3" HorizontalAlignment="Left"/>
+            <StackPanel x:Name="ScaleControls" Grid.Column="3" Orientation="Horizontal"
+                        VerticalAlignment="Center" Visibility="Collapsed">
+                <Button x:Name="ActiveRoutesToggle" Content="Flt" Style="{StaticResource MiniTool}" Padding="5,1" Margin="0,0,5,0"/>
+                <Button x:Name="ScaleDown" Content="A-" Style="{StaticResource MiniTool}" Padding="5,1" Margin="0,0,2,0"/>
+                <Button x:Name="ScaleReset" Content="100%" Style="{StaticResource MiniTool}" Padding="5,1" Margin="0,0,2,0"/>
+                <Button x:Name="ScaleUp" Content="A+" Style="{StaticResource MiniTool}" Padding="5,1" Margin="0"/>
+            </StackPanel>
+        </Grid>
+        <StackPanel x:Name="Body" Visibility="Collapsed" Width="324" Margin="1,4,0,1">
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ScrollViewer x:Name="TargetTabsScroll" Grid.Column="0" MaxHeight="44"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <WrapPanel x:Name="TargetTabs" Orientation="Horizontal" Margin="0,0,14,0"/>
+                </ScrollViewer>
+                <Button x:Name="AddTargetTab" Grid.Column="1" Content="+T" Style="{StaticResource MiniTool}" Padding="4,1" Margin="2,0,2,0" VerticalAlignment="Top"/>
+                <Button x:Name="RemoveTargetTab" Grid.Column="2" Content="x" Style="{StaticResource MiniTool}" Padding="4,1" Margin="0,0,2,0" VerticalAlignment="Top"/>
+                <Button x:Name="GhostToggle" Grid.Column="3" Content="AllT" Style="{StaticResource MiniTool}" Padding="4,1" Margin="0" VerticalAlignment="Top"/>
+            </Grid>
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="LauncherName" Grid.Column="0" FontSize="12" FontWeight="SemiBold" Foreground="#F2F8F7"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,4,0"/>
+                <Button x:Name="PresetThis" Grid.Column="1" Content="This" Style="{StaticResource MiniTool}" Margin="0,0,3,0"/>
+                <Button x:Name="PresetFormation" Grid.Column="2" Content="Form" Style="{StaticResource MiniTool}" Margin="0,0,3,0"/>
+                <Button x:Name="PresetAll" Grid.Column="3" Content="All" Style="{StaticResource MiniTool}"/>
+            </Grid>
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="PrevAmmo" Grid.Column="0" Content="&lt;" Style="{StaticResource MiniTool}" Padding="6,1" Margin="0,0,4,0"/>
+                <TextBlock x:Name="AmmoLabel" Grid.Column="1" FontSize="12" Foreground="#DCEAEB"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,4,0"/>
+                <Button x:Name="NextAmmo" Grid.Column="2" Content="&gt;" Style="{StaticResource MiniTool}" Padding="6,1" Margin="0,0,6,0"/>
+                <TextBlock x:Name="SalvoLabel" Grid.Column="3" FontSize="11" FontWeight="SemiBold" Foreground="#8AE5D6"
+                           VerticalAlignment="Center"/>
+            </Grid>
+            <Border Background="#7A0D181E" BorderBrush="#395560" BorderThickness="1" CornerRadius="2" Padding="2" Margin="0,0,0,3">
+                <ScrollViewer x:Name="LauncherScroll" MaxHeight="74" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="LauncherList" Margin="0,0,22,0"/>
+                </ScrollViewer>
+            </Border>
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="22"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Axes" FontSize="11" Foreground="#B8CCD0" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <Button x:Name="Axis1" Grid.Column="1" Content="1" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,2,0"/>
+                <Button x:Name="AxisMinus" Grid.Column="2" Content="-" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,1,0"/>
+                <TextBlock x:Name="AxisCountLabel" Grid.Column="3" Text="1" FontSize="11" FontWeight="SemiBold" Foreground="#F2F8F7"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button x:Name="AxisPlus" Grid.Column="4" Content="+" Style="{StaticResource MiniTool}" MinWidth="18" Margin="1,0,2,0"/>
+                <Button x:Name="Axis8" Grid.Column="5" Content="8" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,4,0"/>
+                <Button x:Name="TotToggle" Grid.Column="7" Content="TOT 4s" Style="{StaticResource MiniTool}" Padding="6,1" Margin="0,0,3,0"/>
+                <Button x:Name="IpRadius" Grid.Column="8" Content="20nm" Style="{StaticResource MiniTool}" Padding="5,1"/>
+            </Grid>
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="ArcGroup" Grid.Column="0" Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                    <TextBlock Text="Arc" FontSize="11" Foreground="#B8CCD0" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <Button x:Name="ArcMinus" Content="-" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,1,0"/>
+                    <Button x:Name="ArcValue" Content="360&#x00B0;" Style="{StaticResource MiniTool}" MinWidth="42" Padding="4,1" Margin="0,0,1,0"/>
+                    <Button x:Name="ArcPlus" Content="+" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0"/>
+                </StackPanel>
+                <StackPanel x:Name="DirGroup" Grid.Column="2" Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                    <TextBlock Text="Dir" FontSize="11" Foreground="#B8CCD0" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <Button x:Name="DirLeft" Content="-" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,1,0"/>
+                    <Button x:Name="DirReset" Content="Auto" Style="{StaticResource MiniTool}" MinWidth="42" Padding="4,1" Margin="0,0,1,0"/>
+                    <Button x:Name="DirRight" Content="+" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0"/>
+                </StackPanel>
+            </Grid>
+            <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
+                <Button x:Name="Browse" Content="Browse" Style="{StaticResource Tool}"/>
+                <Button x:Name="AddWp" Content="Waypoints" Style="{StaticResource Tool}"/>
+                <Button x:Name="PickTarget" Content="Set Target" Style="{StaticResource Tool}"/>
+                <Button x:Name="Undo" Content="Undo" Style="{StaticResource Tool}"/>
+                <Button x:Name="Clear" Content="Clear" Style="{StaticResource Tool}" Margin="0"/>
+            </WrapPanel>
+            <TextBlock x:Name="TargetInfo" Foreground="#F6C574" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,0,0,1"/>
+            <TextBlock x:Name="RouteMetrics" Foreground="#8AE5D6" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Grid.Column="0" Foreground="#B8CCD0" FontSize="11"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <Button x:Name="CancelTot" Grid.Column="1" Content="Cancel TOT" Style="{StaticResource MiniTool}"
+                        Background="#8E3636" Padding="6,4" Margin="0,0,4,0" Visibility="Collapsed"/>
+                <Button x:Name="Launch" Grid.Column="2" Content="Launch" Style="{StaticResource Tool}"
+                        Padding="10,4" Margin="0" FontWeight="SemiBold"/>
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</Border>
