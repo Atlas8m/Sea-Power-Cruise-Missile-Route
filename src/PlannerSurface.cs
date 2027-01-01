@@ -330,7 +330,8 @@ namespace MissileRoutePlanner
                         item.FlankBearingDeg,
                         item.FlankRadiusNmi,
                         item.RingRadiusNmi,
-                        itemTotOffset));
+                        itemTotOffset,
+                        item.LrasmAutoSelect));
                     queuedMissiles += item.Salvo;
                     queuedWaves++;
                     launchedShips.Add(item.Launcher.Key);
@@ -375,7 +376,8 @@ namespace MissileRoutePlanner
                         item.FlankBearingDeg,
                         item.FlankRadiusNmi,
                         item.RingRadiusNmi,
-                        itemTotOffset);
+                        itemTotOffset,
+                        item.LrasmAutoSelect);
 
                     if (task == null) continue;
 
@@ -566,7 +568,7 @@ namespace MissileRoutePlanner
         private readonly Button toggle, activeRoutesToggle, scaleDown, scaleReset, scaleUp, addTargetTab, removeTargetTab, ghostToggle;
         private readonly Button presetThis, presetFormation, presetAll, prevAmmo, nextAmmo;
         private readonly Button axis1, axisMinus, axisPlus, axis8, totToggle, ipRadius;
-        private readonly Button arcMinus, arcValue, arcPlus, dirLeft, dirReset, dirRight;
+        private readonly Button arcMinus, arcValue, arcPlus, atrToggle, dirLeft, dirReset, dirRight;
         private readonly Button browse, addWp, pickTarget, undo, clear, cancelTot, launch;
         private readonly StackPanel launcherList;
         private readonly Style miniToolStyle;
@@ -697,6 +699,7 @@ namespace MissileRoutePlanner
             arcMinus = Part<Button>("ArcMinus");
             arcValue = Part<Button>("ArcValue");
             arcPlus = Part<Button>("ArcPlus");
+            atrToggle = Part<Button>("AtrToggle");
             dirLeft = Part<Button>("DirLeft");
             dirReset = Part<Button>("DirReset");
             dirRight = Part<Button>("DirRight");
@@ -753,6 +756,7 @@ namespace MissileRoutePlanner
             arcMinus.Click += OnArcMinus;
             arcValue.Click += OnArcValue;
             arcPlus.Click += OnArcPlus;
+            atrToggle.Click += OnAtrToggle;
             dirLeft.Click += OnDirLeft;
             dirReset.Click += OnDirReset;
             dirRight.Click += OnDirRight;
@@ -816,6 +820,7 @@ namespace MissileRoutePlanner
             arcMinus.Click -= OnArcMinus;
             arcValue.Click -= OnArcValue;
             arcPlus.Click -= OnArcPlus;
+            atrToggle.Click -= OnAtrToggle;
             dirLeft.Click -= OnDirLeft;
             dirReset.Click -= OnDirReset;
             dirRight.Click -= OnDirRight;
@@ -1502,7 +1507,8 @@ namespace MissileRoutePlanner
                     d.AxisCount > 1 ? d.IpRadiusNmi : 0.0,
                     targetGeo,
                     tgtSpeedKt,
-                    tgtCourseDeg);
+                    tgtCourseDeg,
+                    d.LrasmAutoSelect);
                 // Skip per-slot air dogleg binary searches here; the unified package build runs exact doglegs once.
                 eval.SlotPlan = MultiAxisPlanner.BuildPackageLaunchPlanCore(
                     new TargetSubPlanInput[] { eval.SubPlanInput },
@@ -2039,6 +2045,12 @@ namespace MissileRoutePlanner
             dirLeft.IsEnabled = sectorEnabled;
             dirRight.IsEnabled = sectorEnabled;
 
+            bool hasLrasmInFleet = HasLrasmAvailableInFleet(slot);
+            bool atrAuto = draft == null || draft.LrasmAutoSelect;
+            atrToggle.Content = atrAuto ? "ATR Auto" : "ATR Focus";
+            atrToggle.Background = (hasLrasmInFleet && atrAuto) ? selectedColor : idleColor;
+            atrToggle.IsEnabled = hasLrasmInFleet;
+
             int effectiveMaxWps = GetEffectiveMaxWaypointsForActiveSlot();
             addWp.IsEnabled = hasFleetAmmo && draft.Waypoints.Count < effectiveMaxWps;
             pickTarget.IsEnabled = hasFleetAmmo;
@@ -2416,6 +2428,40 @@ namespace MissileRoutePlanner
             ClearHover();
             activeSlotDirty = true;
             artworkDirty = true;
+            RefreshPanel();
+            e.Handled = true;
+        }
+
+        private bool HasLrasmAvailableInFleet(StrikeTargetSlot slot)
+        {
+            if (launchers == null || launchers.Count == 0) return false;
+            string filter = slot != null ? slot.SelectedAmmoId : StrikeTargetSlot.AllMixAmmoId;
+            bool isAllMix = string.IsNullOrEmpty(filter) || filter == StrikeTargetSlot.AllMixAmmoId;
+            if (!isAllMix && !TomahawkCatalog.IsLrasmAmmoId(filter)) return false;
+
+            for (int i = 0; i < launchers.Count; i++)
+            {
+                LauncherInfo ship = launchers[i];
+                if (ship == null || ship.Ammos == null) continue;
+                for (int a = 0; a < ship.Ammos.Count; a++)
+                {
+                    if (ship.Ammos[a] != null && ship.Ammos[a].AvailableCount > 0 &&
+                        TomahawkCatalog.IsLrasmAmmoId(ship.Ammos[a].AmmoId))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private void OnAtrToggle(object s, RoutedEventArgs e)
+        {
+            RouteDraft d = ActiveDraft;
+            if (d == null) return;
+            d.LrasmAutoSelect = !d.LrasmAutoSelect;
+            feedbackMessage = d.LrasmAutoSelect
+                ? "LRASM ATR Auto: cooperative multi-target allocation (LRASM only)."
+                : "LRASM ATR Focus: all LRASMs concentrate on the chosen target.";
+            activeSlotDirty = true;
             RefreshPanel();
             e.Handled = true;
         }

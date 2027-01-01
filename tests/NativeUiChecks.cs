@@ -711,6 +711,21 @@ internal sealed class NativeUiChecks
         Check(uiDoglegs > 0 && uiAirDelay < 0.1 &&
               ((TextBlock)panel.FindName("RouteMetrics")).Text.Contains("Dogleg Sync"),
               "4-axis B-1B salvo activates Zero-Wait Air Dogleg Sync in UI (doglegs=" + uiDoglegs + ", delay=0s)");
+
+        // Verify LRASM-exclusive ATR Auto / ATR Focus toggle on UI panel and launch plan propagation!
+        var atrBtn = (Button)panel.FindName("AtrToggle");
+        var pkgAirItems = (System.Collections.IList)pkgAir.GetType().GetField("Items", Flags).GetValue(pkgAir);
+        bool firstAirAtrDefault = (bool)pkgAirItems[0].GetType().GetField("LrasmAutoSelect", Flags).GetValue(pkgAirItems[0]);
+        Check(atrBtn.IsEnabled && (string)atrBtn.Content == "ATR Auto" && firstAirAtrDefault,
+            "AtrToggle is enabled for LRASM, defaults to ATR Auto, and sets LrasmAutoSelect=true on LRASM launch items");
+        Button("AtrToggle");
+        Frame();
+        object pkgAirFocus = surfaceType.GetField("lastPackagePlan", Flags).GetValue(surface);
+        var pkgAirFocusItems = (System.Collections.IList)pkgAirFocus.GetType().GetField("Items", Flags).GetValue(pkgAirFocus);
+        bool firstAirAtrFocus = (bool)pkgAirFocusItems[0].GetType().GetField("LrasmAutoSelect", Flags).GetValue(pkgAirFocusItems[0]);
+        Check((string)atrBtn.Content == "ATR Focus" && !firstAirAtrFocus,
+            "clicking AtrToggle switches LRASM to ATR Focus (LrasmAutoSelect=false)");
+        Button("AtrToggle"); // restore ATR Auto
         Button("Axis1");
 
         // 10c. Verify Harpoon Block 1C (RGM-84D, 80 nm range) realistic 3-waypoint cap in live Noesis UI!
@@ -723,6 +738,7 @@ internal sealed class NativeUiChecks
         Button("AddTargetTab"); // T2: clean short-range route within 80 nm
         for (int tries = 0; tries < 10 && !((TextBlock)panel.FindName("AmmoLabel")).Text.Contains("RGM-84D"); tries++)
             Button("NextAmmo");
+        Check(!atrBtn.IsEnabled, "AtrToggle disables cleanly when filtered to non-LRASM missile (RGM-84D)");
         // Click 3 tight waypoints (~10 nm apart) and a target ~35 nm East of FFG-7 (well inside 80 nm range).
         Point hPx;
         Check(map.TryLocationToView(harpoonStart, out hPx), "FFG-7 Harpoon launcher projects into view");

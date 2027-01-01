@@ -1,4 +1,4 @@
-# Steam Workshop Publishing Guide — Missile Route 1.0.0
+# Steam Workshop Publishing Guide — Missile Route 1.1.0
 
 - **Mod Name**: `Missile Route`
 - **Steam Workshop Item**: https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810 (`3863395810`)
@@ -71,6 +71,7 @@ Plan realistic multi-waypoint cruise missile routes, multi-axis synchronized Tim
 [*][b]Up to 20 Simultaneous Targets & Mixed-Variant Salvos (All Mix)[/b]: Coordinate up to [b]20 independent target tabs (T1–T20)[/b] across multiple ships, submarines, and in-flight aircraft ([b][Air][/b]) in one unified strike package, mixing different missile variants and speeds automatically.
 [*][b]1–8 Attack Axes & Configurable Sector (10°–360°)[/b]: Generate 1 to 8 color-coded terminal approach axes with selectable IP ring ([b]5 / 10 / 15 / 20 / 30 nm[/b]), sector arc ([b]10°–360°[/b]), and sector rotation ([b]Auto[/b] or ±15°), with automatic standoff flanks so rear axes never overfly the target. Every branch node is draggable.
 [*][b]Closed-Loop Moving-Fleet Tracking (DynamicStrikePackage)[/b]: For datalink-capable missiles, a 12-second simulation-clock blue-side Fog-of-War tracker (freezes on Hold Last Good when all blue sensors lose track) smoothly updates the terminal surround ring with EMA damping, 150 s lead cap, bounded Elastic TOT, analytical outward delay doglegs, and 100% speed [b]TerminalSprint[/b] at the Commit Line. Non-datalink legacy missiles remain strictly open-loop.
+[*][b]LRASM Cooperative Autonomous Target Selection (ATR Auto / Focus, LRASM-Only)[/b]: Exclusively for [b]AGM-158C / RGM-158C LRASM[/b], terminal salvos cooperatively distribute across detected live enemy warships weighted by saturation requirement, displacement, and approach geometry (strictly ignoring friendlies, civilians, and sinking ships while preserving native chaff/ECM), automatically retasking when ships start sinking. Toggle [b]ATR Focus[/b] anytime to concentrate all LRASMs on one target.
 [*][b]Zero-Wait Air Dogleg Sync[/b]: Airborne flights at different distances pickle simultaneously at T=0 and egress immediately while their missiles burn excess TOT time along a range-safe lateral dogleg.
 [*][b]Large-Wave Performance (300+ Missiles)[/b]: Time-sliced 16/frame command injection, chunked lightweight overlay rendering above 96 airborne missiles, and a one-click [b]Flt / Flt-[/b] active-route overlay toggle.
 [*][b]Movable & Scalable UI[/b]: Drag the [b]::[/b] handle to reposition anywhere on the map (right-click to reset), scale [b]75%–175%[/b] ([b]A- / 100% / A+[/b]), and toggle inactive target ghosts ([b]AllT / 1T[/b]).
@@ -99,6 +100,7 @@ Works with [b]vanilla Sea Power[/b], [b]Red Storm Arsenal (RSA)[/b], and other c
 [*][b]开源仓库（MIT）[/b]：[url=https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route]https://github.com/Atlas8m/Sea-Power-Cruise-Missile-Route[/url]
 [*][b]核心功能[/b]：战术地图左下角点击 [b]Missile Route +[/b] 打开面板（可拖动/缩放 75%–175%）；支持最多 [b]20 个同时打击目标（T1–T20）[/b]、多弹种混打（[b]All Mix[/b]）、[b]1–8 方向[/b]可调扇区（[b]10°–360°[/b] 与朝向旋转、[b]5/10/15/20/30 nm[/b] 末端环）、空射多机队零等待折线补时，以及 300+ 枚大波次分帧优化与 [b]Flt[/b] 在飞叠层一键开关。
 [*][b]动态追踪与拟真分级[/b]：带数据链弹种（LRASM / MST / NSM / SLAM-ER / 鱼叉 Block II+ 84N）启用 12 秒蓝方战争迷雾门控动态打击包（丢目标自动冻结、EMA 阻尼、弹性 TOT、解析解向外延迟折线、末端极速冲刺）；老式无数据链 TLAM-C / TASM 保持纯开环；鱼叉按真实型号分层（84D 限 3 航点定速开环、84L 12 航点定速开环、84N 双向数据链，排除直飞 84A/B/C）。
+[*][b]LRASM 专属协同自主分弹（ATR Auto / Focus）[/b]：仅限 AGM-158C / RGM-158C LRASM，默认开启 [b]ATR Auto[/b] 自主协同分弹（可一键切 [b]ATR Focus[/b] 集火单舰）；按舰型/饱和权重/排水量与来袭方向自动分配给导引头或蓝方探测到的敌方存活军舰，排除友军与中立民船，不破坏箔条/干扰反制，目标开始下沉后其余在飞导弹自动转火。
 [*][b]内置零冲突 RSA 兼容[/b]：不含任何第三方 INI 文件，仅在运行时为 RSA 空射 LRASM / AGM-84N 补齐蓝方数据链与掠海搜索高度（可在 [i]BepInEx/config/com.atlas8m.seapower.missileroute.cfg[/i] 中随时开关）。
 [/list]
 

@@ -34,6 +34,7 @@ namespace MissileRoutePlanner
         internal double DelaySeconds;
         internal double TotArrivalTime;
         internal double PerShotSpacingSeconds;
+        internal bool LrasmAutoSelect;
 
         internal PlannedAxisLaunch(
             LauncherInfo launcher,
@@ -105,6 +106,7 @@ namespace MissileRoutePlanner
         internal readonly GeoPosition LiveTargetGeo;
         internal readonly double LiveTargetSpeedKnots;
         internal readonly double LiveTargetCourseDeg;
+        internal readonly bool LrasmAutoSelect;
 
         internal TargetSubPlanInput(
             int targetIndex,
@@ -115,7 +117,7 @@ namespace MissileRoutePlanner
             GeoPosition targetGeo,
             string targetLabel)
             : this(targetIndex, shipOrders, trunkWaypoints, axisBranches, targetObject, targetGeo, targetLabel,
-                   targetObject != null, targetGeo, 0.0, targetGeo, 0.0, 0.0)
+                   targetObject != null, targetGeo, 0.0, targetGeo, 0.0, 0.0, true)
         {
         }
 
@@ -130,7 +132,7 @@ namespace MissileRoutePlanner
             bool hasAnchorTarget,
             GeoPosition anchorTargetGeo)
             : this(targetIndex, shipOrders, trunkWaypoints, axisBranches, targetObject, targetGeo, targetLabel,
-                   hasAnchorTarget, anchorTargetGeo, 0.0, targetGeo, 0.0, 0.0)
+                   hasAnchorTarget, anchorTargetGeo, 0.0, targetGeo, 0.0, 0.0, true)
         {
         }
 
@@ -148,6 +150,26 @@ namespace MissileRoutePlanner
             GeoPosition liveTargetGeo,
             double liveTargetSpeedKnots,
             double liveTargetCourseDeg)
+            : this(targetIndex, shipOrders, trunkWaypoints, axisBranches, targetObject, targetGeo, targetLabel,
+                   hasAnchorTarget, anchorTargetGeo, ringRadiusNmi, liveTargetGeo, liveTargetSpeedKnots, liveTargetCourseDeg, true)
+        {
+        }
+
+        internal TargetSubPlanInput(
+            int targetIndex,
+            IList<BatchLaunchOrder> shipOrders,
+            IList<GeoPosition> trunkWaypoints,
+            IList<List<GeoPosition>> axisBranches,
+            ObjectBase targetObject,
+            GeoPosition targetGeo,
+            string targetLabel,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            double ringRadiusNmi,
+            GeoPosition liveTargetGeo,
+            double liveTargetSpeedKnots,
+            double liveTargetCourseDeg,
+            bool lrasmAutoSelect)
         {
             TargetIndex = targetIndex;
             ShipOrders = shipOrders;
@@ -162,6 +184,7 @@ namespace MissileRoutePlanner
             LiveTargetGeo = liveTargetGeo;
             LiveTargetSpeedKnots = liveTargetSpeedKnots;
             LiveTargetCourseDeg = liveTargetCourseDeg;
+            LrasmAutoSelect = lrasmAutoSelect;
         }
     }
 
@@ -840,6 +863,7 @@ namespace MissileRoutePlanner
                 planned.LiveTargetGeo = sub.LiveTargetGeo;
                 planned.LiveTargetSpeedKnots = sub.LiveTargetSpeedKnots;
                 planned.LiveTargetCourseDeg = sub.LiveTargetCourseDeg;
+                planned.LrasmAutoSelect = sub.LrasmAutoSelect && TomahawkCatalog.IsLrasmAmmoId(ord.Ammo.AmmoId);
                 plan.Items.Add(planned);
             }
         }

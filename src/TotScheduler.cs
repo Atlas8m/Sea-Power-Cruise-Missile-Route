@@ -30,6 +30,7 @@ namespace MissileRoutePlanner
         internal readonly double FlankRadiusNmi;
         internal readonly double RingRadiusNmi;
         internal readonly double TotOffsetFromPackageSec;
+        internal readonly bool LrasmAutoSelect;
 
         internal PendingTotLaunch(
             object launcherKey,
@@ -47,7 +48,7 @@ namespace MissileRoutePlanner
             : this(launcherKey, launcherName, ammoId, ammoDisplayName, targetObject, fallbackTargetGeo, targetLabel,
                    axisIndex, salvo, fullWaypoints, releaseTime, totArrivalTime, 0.0,
                    fullWaypoints != null ? fullWaypoints.Count : 0, false, GeoPosition.zero,
-                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0)
+                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, false)
         {
         }
 
@@ -68,7 +69,7 @@ namespace MissileRoutePlanner
             : this(launcherKey, launcherName, ammoId, ammoDisplayName, targetObject, fallbackTargetGeo, targetLabel,
                    axisIndex, salvo, fullWaypoints, releaseTime, totArrivalTime, perShotSpacingSeconds,
                    fullWaypoints != null ? fullWaypoints.Count : 0, false, GeoPosition.zero,
-                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0)
+                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, false)
         {
         }
 
@@ -92,7 +93,7 @@ namespace MissileRoutePlanner
             : this(launcherKey, launcherName, ammoId, ammoDisplayName, targetObject, fallbackTargetGeo, targetLabel,
                    axisIndex, salvo, fullWaypoints, releaseTime, totArrivalTime, perShotSpacingSeconds,
                    branchStartIndex, hasAnchorTarget, anchorTargetGeo,
-                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0)
+                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, false)
         {
         }
 
@@ -120,6 +121,39 @@ namespace MissileRoutePlanner
             double flankRadiusNmi,
             double ringRadiusNmi,
             double totOffsetFromPackageSec)
+            : this(launcherKey, launcherName, ammoId, ammoDisplayName, targetObject, fallbackTargetGeo, targetLabel,
+                   axisIndex, salvo, fullWaypoints, releaseTime, totArrivalTime, perShotSpacingSeconds,
+                   branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                   dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg, flankRadiusNmi,
+                   ringRadiusNmi, totOffsetFromPackageSec, false)
+        {
+        }
+
+        internal PendingTotLaunch(
+            object launcherKey,
+            string launcherName,
+            string ammoId,
+            string ammoDisplayName,
+            ObjectBase targetObject,
+            GeoPosition fallbackTargetGeo,
+            string targetLabel,
+            int axisIndex,
+            int salvo,
+            IList<GeoPosition> fullWaypoints,
+            double releaseTime,
+            double totArrivalTime,
+            double perShotSpacingSeconds,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            bool hasStandbyFlank,
+            double flankBearingDeg,
+            double flankRadiusNmi,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool lrasmAutoSelect)
         {
             LauncherKey = launcherKey;
             LauncherName = launcherName;
@@ -148,6 +182,7 @@ namespace MissileRoutePlanner
             FlankRadiusNmi = flankRadiusNmi;
             RingRadiusNmi = ringRadiusNmi;
             TotOffsetFromPackageSec = totOffsetFromPackageSec;
+            LrasmAutoSelect = lrasmAutoSelect;
         }
     }
 
@@ -301,7 +336,8 @@ namespace MissileRoutePlanner
                 item.FlankBearingDeg,
                 item.FlankRadiusNmi,
                 item.RingRadiusNmi,
-                item.TotOffsetFromPackageSec);
+                item.TotOffsetFromPackageSec,
+                item.LrasmAutoSelect);
 
             if (task != null && RouteGuidancePatches.VerboseLogging)
             {

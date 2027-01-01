@@ -72,6 +72,47 @@ try {
     Assert-GameMethod 'SeaPower.EngageTask' 'SaveStateToFile' @('SeaPower.IniHandler','System.String')
     Assert-GameMethod 'SeaPower.EngageTask' 'CreateFromFile' @('SeaPower.IniHandler','System.String','SeaPower.ObjectBase')
     Assert-GameMethod 'SeaPower.AmmunitionParameters' 'loadWeaponParameters' @('SeaPower.IniHandler')
+    Assert-GameMethod 'SeaPower.SeekerBase' 'CheckMemorizedTarget' @()
+    Assert-GameMethod 'SeaPower.SeekerBase' 'isValidTarget' @('SeaPower.ObjectBase')
+    Assert-GameMethod 'SeaPower.Taskforce' 'RelationshipTo' @('SeaPower.Taskforce')
+    Assert-GameMethod 'SeaPower.Missile' 'ChangeToTerminalState' @()
+
+    # Verify every Harmony patch handler's injected parameter names match the exact game method parameter names!
+    function Assert-HarmonyParamNames([string]$gameTypeName, [string]$gameMethodName, [string[]]$gameParamTypes, [string]$patchMethodName) {
+        $gt = $gameAsm.MainModule.GetType($gameTypeName)
+        $gm = $gt.Methods | Where-Object {
+            $_.Name -eq $gameMethodName -and $_.Parameters.Count -eq $gameParamTypes.Count -and
+            $(
+                $ok = $true
+                for ($i = 0; $i -lt $gameParamTypes.Count; $i++) {
+                    if ($_.Parameters[$i].ParameterType.FullName -ne $gameParamTypes[$i]) { $ok = $false; break }
+                }
+                $ok
+            )
+        } | Select-Object -First 1
+        $pt = $pluginAsm.MainModule.GetType('MissileRoutePlanner.RouteGuidancePatches')
+        $pm = $pt.Methods | Where-Object Name -eq $patchMethodName | Select-Object -First 1
+        if (!$gm -or !$pm) { throw "Missing game/patch method for Harmony param check: $patchMethodName" }
+        $gameParamNames = @($gm.Parameters | ForEach-Object Name)
+        foreach ($p in $pm.Parameters) {
+            if ($p.Name -match '^__') { continue }
+            if ($gameParamNames -notcontains $p.Name) {
+                throw "Harmony parameter mismatch in $patchMethodName : '$($p.Name)' not in $gameTypeName::$gameMethodName($($gameParamNames -join ', '))"
+            }
+        }
+    }
+    Assert-HarmonyParamNames 'SeaPower.Missile' 'Container_Launch' @('SeaPower.ObjectBase','UnityEngine.Vector3','UnityEngine.Vector3','SeaPower.WeaponSystem') 'OnMissileLaunched'
+    Assert-HarmonyParamNames 'SeaPower.Missile/MaintainHeight' 'takeAction' @('SeaPower.Missile') 'BeforeMaintainHeight'
+    Assert-HarmonyParamNames 'SeaPower.Missile/MaintainHeight' 'takeAction' @('SeaPower.Missile') 'AfterMaintainHeight'
+    Assert-HarmonyParamNames 'SeaPower.Missile' 'changeState' @('SeaPower.Missile/State') 'BeforeChangeState'
+    Assert-HarmonyParamNames 'SeapowerUI.ViewModels.WeaponContactViewModel' 'set_LineToTarget' @('System.Collections.Generic.List`1<SeaPower.GeoPosition>') 'BeforeSetLineToTarget'
+    Assert-HarmonyParamNames 'SeaPower.Missile' 'SaveStateToFile' @('SeaPower.IniHandler','System.String','System.Boolean') 'AfterMissileSave'
+    Assert-HarmonyParamNames 'SeaPower.Missile' 'LoadStateFromFile' @('SeaPower.IniHandler','System.String','System.Boolean') 'AfterMissileLoad'
+    Assert-HarmonyParamNames 'SeaPower.EngageTask' 'SaveStateToFile' @('SeaPower.IniHandler','System.String') 'AfterEngageTaskSave'
+    Assert-HarmonyParamNames 'SeaPower.EngageTask' 'CreateFromFile' @('SeaPower.IniHandler','System.String','SeaPower.ObjectBase') 'AfterEngageTaskLoad'
+    Assert-HarmonyParamNames 'SeaPower.AmmunitionParameters' 'loadWeaponParameters' @('SeaPower.IniHandler') 'AfterLoadWeaponParameters'
+    Assert-HarmonyParamNames 'SeaPower.SeekerBase' 'isValidTarget' @('SeaPower.ObjectBase') 'AfterSeekerIsValidTarget'
+    Write-Output 'PASS all Harmony patch parameter names match Seapower-Scripts.dll signatures'
 
     function Get-CalledMethods($type, [string]$name) {
         $m = $type.Methods | Where-Object Name -eq $name
@@ -171,6 +212,57 @@ try {
         throw 'LiveDynamicPackageAdapter.TryQueryPlayerTrack must enforce blue-side Fog of War via PlottingTable.VehicleForObject and Vehicle.HasLiveTrack.'
     }
     Write-Output 'PASS LiveDynamicPackageAdapter enforces blue-side Fog of War via PlottingTable.VehicleForObject & Vehicle.HasLiveTrack'
+
+    # Verify LRASM cooperative ATR/WDL ABI & strict Fog-of-War static guard (never reads Globals._enemyTaskforce).
+    $compType = $gameAsm.MainModule.GetType('SeaPower.Compartments')
+    $obType = $gameAsm.MainModule.GetType('SeaPower.ObjectBase')
+    $obpType = $gameAsm.MainModule.GetType('SeaPower.ObjectBaseParameters')
+    $relType = $gameAsm.MainModule.GetType('SeaPower.RelationsState')
+    $missileType = $gameAsm.MainModule.GetType('SeaPower.Missile')
+    if (!($sbType.Fields | Where-Object Name -eq '_sensorEchoesInRange') -or
+        !($sbType.Fields | Where-Object Name -eq '_lockedOnCountermeasure') -or
+        !($sbType.Fields | Where-Object Name -eq '_firstLockedOnTarget') -or
+        !($sbType.Fields | Where-Object Name -eq '_lockedOnTarget') -or
+        !($compType.Fields | Where-Object Name -eq '_displacement') -or
+        !($compType.Fields | Where-Object Name -eq '_isSinking') -or
+        !($compType.Fields | Where-Object Name -eq '_capSized') -or
+        !($compType.Properties | Where-Object Name -eq 'IntegrityPercentage') -or
+        !($obType.Fields | Where-Object Name -eq '_obp') -or
+        !($obpType.Properties | Where-Object Name -eq '_missilesToSaturateValue') -or
+        !($obpType.Properties | Where-Object Name -eq '_isCivilian') -or
+        !($obpType.Fields | Where-Object Name -eq '_unitRoles') -or
+        !($tfType.Properties | Where-Object Name -eq 'Side') -or
+        !($tfType.Properties | Where-Object Name -eq 'IsCivilian') -or
+        !($relType) -or !($relType.Fields | Where-Object Name -eq 'Hostile') -or
+        !($vehType.Properties | Where-Object Name -eq 'KnownUnityPosition') -or
+        !($wbType.Fields | Where-Object Name -eq '_targetLost') -or
+        !($wbType.Fields | Where-Object Name -eq '_targetLostTime') -or
+        !($wbType.Properties | Where-Object Name -eq 'ConnectionLost') -or
+        !($wbType.Properties | Where-Object Name -eq 'ConnectionLostForever') -or
+        !($missileType.Fields | Where-Object Name -eq '<state>k__BackingField') -or
+        !($ptType.Properties | Where-Object Name -eq 'Vehicles')) {
+        throw 'Missing expected game ABI fields/properties for LRASM cooperative ATR/WDL target classification and BDA.'
+    }
+    Write-Output 'PASS game ABI verified: SeekerBase echoes/ECM/isValidTarget, Compartments sinking, RelationsState.Hostile, Vehicle.KnownUnityPosition, WeaponBase recovery & Missile.<state>'
+
+    $liveWdlType = $pluginAsm.MainModule.GetType('MissileRoutePlanner.LiveLrasmWdlAdapter')
+    $hostileCalls = Get-CalledMethods $liveWdlType 'IsHostileTaskforce'
+    if ($hostileCalls -notcontains 'SeaPower.RelationsState SeaPower.Taskforce::RelationshipTo(SeaPower.Taskforce)') {
+        throw 'LiveLrasmWdlAdapter.IsHostileTaskforce must evaluate Taskforce.RelationshipTo for multi-side [Sides] missions.'
+    }
+    Write-Output 'PASS LiveLrasmWdlAdapter.IsHostileTaskforce uses Taskforce.RelationshipTo (supports custom [Sides] missions)'
+
+    $wdlCollectCalls = Get-CalledMethods $liveWdlType 'CollectDetectedTargets'
+    $wdlCollectMethod = $liveWdlType.Methods | Where-Object Name -eq 'CollectDetectedTargets'
+    $wdlCollectFields = $wdlCollectMethod.Body.Instructions.Operand | Where-Object { $_ -is [Mono.Cecil.FieldReference] } | ForEach-Object FullName
+    if (($wdlCollectFields -notcontains 'System.Collections.Generic.List`1<SeaPower.SensorEcho> SeaPower.SeekerBase::_sensorEchoesInRange') -or
+        ($wdlCollectCalls -notcontains 'System.Collections.ObjectModel.ObservableCollection`1<SeaPower.Vehicle> SeaPower.PlottingTable::get_Vehicles()') -or
+        ($wdlCollectCalls -notcontains 'System.Boolean SeaPower.Vehicle::get_HasLiveTrack()') -or
+        ($wdlCollectCalls -notcontains 'System.Nullable`1<UnityEngine.Vector3> SeaPower.Vehicle::get_KnownUnityPosition()') -or
+        ($wdlCollectFields -contains 'SeaPower.Taskforce SeaPower.Globals::_enemyTaskforce')) {
+        throw 'LiveLrasmWdlAdapter.CollectDetectedTargets must enforce Fog of War via seeker echoes and blue PlottingTable tracks only.'
+    }
+    Write-Output 'PASS LiveLrasmWdlAdapter enforces Fog of War via SeekerBase._sensorEchoesInRange & PlottingTable.Vehicles (HasLiveTrack / KnownUnityPosition) only'
 } finally {
     $pluginAsm.Dispose()
     $gameAsm.Dispose()

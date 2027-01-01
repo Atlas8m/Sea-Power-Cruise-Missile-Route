@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace MissileRoutePlanner
 {
-    [BepInPlugin("com.atlas8m.seapower.missileroute", "Missile Route", "1.0.0")]
+    [BepInPlugin("com.atlas8m.seapower.missileroute", "Missile Route", "1.1.0")]
     public sealed class MissileRoutePlannerPlugin : BaseUnityPlugin
     {
         private MainGameViewModel mission;
@@ -94,7 +94,7 @@ namespace MissileRoutePlanner
                 return;
             }
 
-            Logger.LogInfo("Missile Route 1.0.0 ready.");
+            Logger.LogInfo("Missile Route 1.1.0 ready.");
         }
 
         private MapBase ViewOf(SceneMapViewModel model)
@@ -125,6 +125,7 @@ namespace MissileRoutePlanner
             if (simDelta > 0.0)
             {
                 DynamicPackageManager.TickAll(simNow, (float)simDelta, DynamicStrikePackage.DefaultPushBudgetPerFrame);
+                LrasmCooperativeAllocator.Tick(simNow, (float)simDelta, LiveLrasmWdlAdapter.Instance);
             }
 
             MapBase firstMap = ViewOf(mission.Map);
@@ -153,6 +154,7 @@ namespace MissileRoutePlanner
         {
             TotScheduler.CancelAll();
             DynamicPackageManager.ResetAll();
+            LrasmCooperativeAllocator.ResetAll();
             primary.Reset();
             secondary.Reset();
             RouteRegistry.ResetAll();

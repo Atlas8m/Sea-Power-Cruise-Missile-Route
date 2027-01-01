@@ -17,6 +17,7 @@ namespace MissileRoutePlanner
         internal static bool EnableRsaAirDatalinkCompat = true;
         internal static bool EnableRsaLrasmSearchAltCompat = true;
         internal static bool VerboseLogging = false;
+        internal static bool BypassHoldForWdlRetask = false;
 
         private sealed class MaintainHeightState
         {
@@ -159,6 +160,18 @@ namespace MissileRoutePlanner
                     new HarmonyMethod(typeof(RouteGuidancePatches), "AfterLoadWeaponParameters"),
                     null);
 
+                PatchMethod(
+                    AccessTools.DeclaredMethod(typeof(SeekerBase), "CheckMemorizedTarget"),
+                    null,
+                    new HarmonyMethod(typeof(RouteGuidancePatches), "AfterCheckMemorizedTarget"),
+                    null);
+
+                PatchMethod(
+                    AccessTools.DeclaredMethod(typeof(SeekerBase), "isValidTarget", new Type[] { typeof(ObjectBase) }),
+                    null,
+                    new HarmonyMethod(typeof(RouteGuidancePatches), "AfterSeekerIsValidTarget"),
+                    null);
+
                 installed = true;
                 if (logInfo != null) logInfo("Missile Route guidance patches installed.");
                 return true;
@@ -249,6 +262,30 @@ namespace MissileRoutePlanner
             ApplyRsaRuntimeCompatPatch(__instance, ini, EnableRsaAirDatalinkCompat, EnableRsaLrasmSearchAltCompat);
         }
 
+        private static readonly FieldInfo SeekerAmmoField =
+            typeof(SeekerBase).GetField("_ammoObject", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        private static void AfterCheckMemorizedTarget(SeekerBase __instance)
+        {
+            if (__instance == null || LrasmCooperativeAllocator.ActiveCount == 0 || SeekerAmmoField == null) return;
+            if (__instance._lockedOnCountermeasure != null) return;
+            Missile missile = SeekerAmmoField.GetValue(__instance) as Missile;
+            if (missile == null) return;
+            LrasmCooperativeAllocator.EnforceAssignedTargetOnSeeker(missile, __instance, GameTime.missionElapsedTime);
+        }
+
+        private static void AfterSeekerIsValidTarget(SeekerBase __instance, ObjectBase targetObject, ref bool __result)
+        {
+            if (!__result || __instance == null || targetObject == null || LrasmCooperativeAllocator.ActiveCount == 0 || SeekerAmmoField == null)
+                return;
+            Missile missile = SeekerAmmoField.GetValue(__instance) as Missile;
+            if (missile == null) return;
+            if (LrasmCooperativeAllocator.ShouldRejectSeekerTarget(missile, targetObject))
+            {
+                __result = false;
+            }
+        }
+
         private static void PatchMethod(MethodBase target, HarmonyMethod prefix, HarmonyMethod postfix, HarmonyMethod finalizer)
         {
             if (target == null) throw new MissingMethodException("Missing target method for Missile Route Planner patch.");
@@ -333,6 +370,34 @@ namespace MissileRoutePlanner
             double ringRadiusNmi,
             double totOffsetFromPackageSec)
         {
+            return IssueRoutedLaunch(
+                launcher, ammoId, targetObject, targetGeo, shotsToFire, waypoints,
+                totArrivalTime, perShotSpacingSeconds, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg,
+                flankRadiusNmi, ringRadiusNmi, totOffsetFromPackageSec, false);
+        }
+
+        internal static EngageTask IssueRoutedLaunch(
+            ObjectBase launcher,
+            string ammoId,
+            ObjectBase targetObject,
+            GeoPosition targetGeo,
+            int shotsToFire,
+            IList<GeoPosition> waypoints,
+            double totArrivalTime,
+            double perShotSpacingSeconds,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            bool hasStandbyFlank,
+            double flankBearingDeg,
+            double flankRadiusNmi,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool lrasmAutoSelect)
+        {
             if (launcher == null || string.IsNullOrEmpty(ammoId) || shotsToFire <= 0) return null;
 
             EngageTask created = AutoTotInterop.RunBypassingAutoTot<EngageTask>(delegate
@@ -346,14 +411,17 @@ namespace MissileRoutePlanner
                 return launcher.InsertEngageTask(ammoId, null, unityPos, shotsToFire, 1000, false, false, false);
             });
 
-            if (created != null && waypoints != null && waypoints.Count > 0)
+            bool hasWaypoints = waypoints != null && waypoints.Count > 0;
+            bool effectiveLrasmAuto = lrasmAutoSelect && TomahawkCatalog.IsLrasmAmmoId(ammoId);
+            if (created != null && (hasWaypoints || effectiveLrasmAuto))
             {
                 bool supportsThrottle = TomahawkCatalog.SupportsMidCourseThrottle(ammoId);
                 RouteRegistry.BindTaskRoute(
                     created, waypoints, totArrivalTime, perShotSpacingSeconds,
                     branchStartIndex, hasAnchorTarget, anchorTargetGeo,
                     dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg,
-                    flankRadiusNmi, ringRadiusNmi, totOffsetFromPackageSec, supportsThrottle);
+                    flankRadiusNmi, ringRadiusNmi, totOffsetFromPackageSec, supportsThrottle,
+                    effectiveLrasmAuto);
             }
             return created;
         }
@@ -373,8 +441,13 @@ namespace MissileRoutePlanner
                 ? (binding.TotArrivalTime + shotIndex * binding.PerShotSpacingSeconds)
                 : 0.0;
 
-            bool datalinkMissile = binding.DynamicPackageId > 0 && TomahawkCatalog.HasMidCourseCorrection(__instance._ap);
+            bool datalinkMissile = binding.DynamicPackageId > 0 &&
+                binding.Waypoints.Count > 0 &&
+                TomahawkCatalog.HasMidCourseCorrection(__instance._ap);
             int pkgId = datalinkMissile ? binding.DynamicPackageId : 0;
+            bool lrasmAuto = binding.LrasmAutoSelect &&
+                __instance._ap != null &&
+                TomahawkCatalog.IsLrasmAmmoId(__instance._ap._ammunitionFileName);
 
             ActiveMissileRoute route = RouteRegistry.BindMissileRoute(
                 __instance,
@@ -390,7 +463,8 @@ namespace MissileRoutePlanner
                 binding.RingRadiusNmi,
                 shotOffsetSec,
                 binding.SupportsMidCourseThrottle,
-                false);
+                false,
+                lrasmAuto);
 
             if (datalinkMissile && route != null)
             {
@@ -410,6 +484,18 @@ namespace MissileRoutePlanner
                     anchor,
                     shotOffsetSec,
                     false);
+            }
+
+            if (lrasmAuto && route != null)
+            {
+                GeoPosition clusterGeo = binding.HasAnchorTarget && !binding.AnchorTargetGeo.IsInvalid()
+                    ? binding.AnchorTargetGeo
+                    : __instance.InitialTargetGeoPosition;
+                LrasmCooperativeAllocator.RegisterMissile(
+                    __instance,
+                    route,
+                    __instance.CurrentIntendedTargetObject,
+                    clusterGeo);
             }
         }
 
@@ -471,7 +557,8 @@ namespace MissileRoutePlanner
                             __state.Binding.FlankRadiusNmi,
                             __state.Binding.RingRadiusNmi,
                             __state.Binding.TotOffsetFromPackageSec,
-                            __state.Binding.SupportsMidCourseThrottle);
+                            __state.Binding.SupportsMidCourseThrottle,
+                            __state.Binding.LrasmAutoSelect);
                         return;
                     }
                 }
@@ -569,6 +656,10 @@ namespace MissileRoutePlanner
                         missile.AimPointGeoPosition = handoffAim;
                     }
                     missile.CreateWaypoints();
+                }
+                if (route.LrasmAutoSelect)
+                {
+                    LrasmCooperativeAllocator.NotifyTerminalSprintEntered(missile);
                 }
             }
         }
@@ -1045,8 +1136,20 @@ namespace MissileRoutePlanner
 
             if (stateName == "EnterSearchMode" || stateName == "TerminalApproach")
             {
+                if (BypassHoldForWdlRetask && stateName == "TerminalApproach")
+                    return true;
+
                 double simNow = GameTime.missionElapsedTime;
                 double elapsed = route.CompletedSimTime >= 0.0 ? (simNow - route.CompletedSimTime) : -1.0;
+                // When LRASM WDL just retasked a missile in MaintainHeight, give it the same short turn-in
+                // alignment hold before MaintainHeight drops into EnterSearchMode -> PerformSnakeSearch.
+                double wdlAge;
+                if (stateName == "EnterSearchMode" &&
+                    route.LrasmAutoSelect &&
+                    LrasmCooperativeAllocator.TryGetRecentAssignmentAge(__instance, simNow, out wdlAge))
+                {
+                    if (elapsed < 0.0 || wdlAge < elapsed) elapsed = wdlAge;
+                }
                 Vector3 missilePos = __instance.transform.position;
                 Vector3 aimPos = __instance._currentKnownTargetPosition;
                 float yawErr = ComputeHorizontalYawErrorDeg(__instance.transform.forward, missilePos, aimPos);
@@ -1147,13 +1250,15 @@ namespace MissileRoutePlanner
         {
             if (isCampaignStateSave || __instance == null || ini == null) return;
             ActiveMissileRoute route;
-            if (!RouteRegistry.TryGetMissileRoute(__instance, out route) || !route.HasActiveIntermediate) return;
+            if (!RouteRegistry.TryGetMissileRoute(__instance, out route)) return;
+            if (!route.HasActiveIntermediate && !route.LrasmAutoSelect) return;
 
             ini.writeValue(sectionName, RouteCodec.WaypointsKey, RouteCodec.EncodeWaypoints(route.Waypoints));
             ini.writeValue(sectionName, RouteCodec.IndexKey, route.CurrentIndex);
             if (route.TotArrivalTime > 0.0) ini.writeValue(sectionName, RouteCodec.TotKey, route.TotArrivalTime);
             if (!route.SupportsMidCourseThrottle) ini.writeValue(sectionName, RouteCodec.NoThrottleKey, 1);
             if (route.TerminalSprintLocked) ini.writeValue(sectionName, RouteCodec.TermSprintKey, 1);
+            if (route.LrasmAutoSelect) ini.writeValue(sectionName, RouteCodec.LrasmAtrKey, 1);
             if (route.HasAnchorTarget || route.DynamicPackageId > 0)
             {
                 ini.writeValue(sectionName, RouteCodec.BranchStartKey, route.BranchStartIndex);
@@ -1177,11 +1282,13 @@ namespace MissileRoutePlanner
 
             string encoded = ini.readValue(sectionName, RouteCodec.WaypointsKey, string.Empty, true);
             List<GeoPosition> waypoints = RouteCodec.DecodeWaypoints(encoded);
-            if (waypoints.Count == 0) return;
+            bool savedLrasmAtr = ini.doesKeyExist(sectionName, RouteCodec.LrasmAtrKey) &&
+                ini.readValue(sectionName, RouteCodec.LrasmAtrKey, 0, true) != 0;
+            if (waypoints.Count == 0 && !savedLrasmAtr) return;
 
             int index = ini.readValue(sectionName, RouteCodec.IndexKey, 0, true);
             if (index < 0) index = 0;
-            if (index >= waypoints.Count) return;
+            if (index >= waypoints.Count && !savedLrasmAtr) return;
 
             double totTime = ini.doesKeyExist(sectionName, RouteCodec.TotKey)
                 ? ini.readValue(sectionName, RouteCodec.TotKey, 0.0, true)
@@ -1209,13 +1316,16 @@ namespace MissileRoutePlanner
                 ? ini.readValue(sectionName, RouteCodec.TotOffKey, 0.0, true)
                 : 0.0;
 
-            GeoPosition anchor = index > 0 ? waypoints[index - 1] : __instance._launchPosition;
+            GeoPosition anchor = index > 0 && index <= waypoints.Count ? waypoints[index - 1] : __instance._launchPosition;
             if (anchor.IsInvalid()) anchor = __instance._geoPosition;
 
             bool datalinkMissile = pkgId > 0 && TomahawkCatalog.HasMidCourseCorrection(__instance._ap);
+            bool lrasmAuto = savedLrasmAtr &&
+                __instance._ap != null &&
+                TomahawkCatalog.IsLrasmAmmoId(__instance._ap._ammunitionFileName);
             ActiveMissileRoute route = RouteRegistry.BindMissileRoute(
                 __instance, waypoints, anchor, index, totTime, branchStart, hasAnchor, anchorTarget,
-                datalinkMissile ? pkgId : 0, axisBrg, ringRad, totOff, supportsThrottle, termSprint);
+                datalinkMissile ? pkgId : 0, axisBrg, ringRad, totOff, supportsThrottle, termSprint, lrasmAuto);
 
             if (datalinkMissile && route != null)
             {
@@ -1234,6 +1344,13 @@ namespace MissileRoutePlanner
                         pkgId, __instance, route, axisBrg, false, 0.0, 0.0, vMax, maxRange, anchor, totOff, termSprint);
                 }
             }
+
+            if (lrasmAuto && route != null)
+            {
+                GeoPosition clusterGeo = hasAnchor ? anchorTarget : __instance.InitialTargetGeoPosition;
+                LrasmCooperativeAllocator.RegisterMissile(
+                    __instance, route, __instance.CurrentIntendedTargetObject, clusterGeo);
+            }
         }
 
         private static void AfterEngageTaskSave(EngageTask __instance, IniHandler ini, string sectionName)
@@ -1245,6 +1362,7 @@ namespace MissileRoutePlanner
             if (binding.TotArrivalTime > 0.0) ini.writeValue(sectionName, RouteCodec.TotKey, binding.TotArrivalTime);
             if (binding.PerShotSpacingSeconds > 0.0) ini.writeValue(sectionName, RouteCodec.TotSpacingKey, binding.PerShotSpacingSeconds);
             if (!binding.SupportsMidCourseThrottle) ini.writeValue(sectionName, RouteCodec.NoThrottleKey, 1);
+            if (binding.LrasmAutoSelect) ini.writeValue(sectionName, RouteCodec.LrasmAtrKey, 1);
             if (binding.HasAnchorTarget || binding.DynamicPackageId > 0)
             {
                 ini.writeValue(sectionName, RouteCodec.BranchStartKey, binding.BranchStartIndex);
@@ -1280,6 +1398,8 @@ namespace MissileRoutePlanner
                 RouteCodec.TryDecodeSingleGeo(ini.readValue(sectionName, RouteCodec.AnchorKey, string.Empty, true), out anchorTarget);
             bool supportsThrottle = !(ini.doesKeyExist(sectionName, RouteCodec.NoThrottleKey) &&
                 ini.readValue(sectionName, RouteCodec.NoThrottleKey, 0, true) != 0);
+            bool lrasmAuto = ini.doesKeyExist(sectionName, RouteCodec.LrasmAtrKey) &&
+                ini.readValue(sectionName, RouteCodec.LrasmAtrKey, 0, true) != 0;
             int pkgId = ini.doesKeyExist(sectionName, RouteCodec.PkgIdKey)
                 ? ini.readValue(sectionName, RouteCodec.PkgIdKey, 0, true)
                 : 0;
@@ -1292,11 +1412,11 @@ namespace MissileRoutePlanner
             double totOff = ini.doesKeyExist(sectionName, RouteCodec.TotOffKey)
                 ? ini.readValue(sectionName, RouteCodec.TotOffKey, 0.0, true)
                 : 0.0;
-            if (waypoints.Count > 0)
+            if (waypoints.Count > 0 || lrasmAuto)
             {
                 RouteRegistry.BindTaskRoute(
                     __result, waypoints, totTime, spacing, branchStart, hasAnchor, anchorTarget,
-                    pkgId, axisBrg, false, 0.0, 0.0, ringRad, totOff, supportsThrottle);
+                    pkgId, axisBrg, false, 0.0, 0.0, ringRad, totOff, supportsThrottle, lrasmAuto);
             }
         }
     }

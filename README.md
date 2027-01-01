@@ -4,7 +4,7 @@ Plan realistic multi-waypoint cruise missile routes, multi-axis synchronized Tim
 
 - **Steam Workshop**: [Missile Route (`3863395810`)](https://steamcommunity.com/sharedfiles/filedetails/?id=3863395810)
 - **Plugin ID (BepInEx GUID)**: `com.atlas8m.seapower.missileroute`
-- **Version**: `1.0.0` (tested against Sea Power `0.9.x`, BepInEx 5)
+- **Version**: `1.1.0` (tested against Sea Power `0.9.x`, BepInEx 5)
 - **Requirement**: [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) (also compatible with legacy Anchor Chain `3380210757`)
 - **License**: [MIT](LICENSE)
 
@@ -16,6 +16,7 @@ Plan realistic multi-waypoint cruise missile routes, multi-axis synchronized Tim
 - **Up to 20 Simultaneous Targets & Mixed-Variant Salvos (`All Mix`)**: Coordinate up to **20 independent target tabs (`T1`–`T20`)** across friendly surface ships, submarines, and in-flight aircraft (`[Air]`) in one unified strike package, automatically mixing missile variants and cruise speeds.
 - **1–8 Attack Axes & Configurable Sector (`10°`–`360°`)**: Generate 1 to 8 color-coded terminal approach axes with selectable IP ring (**5 / 10 / 15 / 20 / 30 nm**), sector width (**10°–360°**), and sector rotation (**Auto** or **±15°**), with automatic standoff flanks so rear axes never overfly the target. Every branch node is draggable.
 - **Closed-Loop Moving-Fleet Tracking (`DynamicStrikePackage`)**: For datalink-capable missiles, a 12-second simulation-clock blue-side Fog-of-War tracker (freezes on `Hold Last Good` when blue sensors lose track) updates the terminal surround ring with EMA damping, 150 s lead cap, 0.8 nm deadband, bounded Elastic TOT, analytical outward delay doglegs, and 100% speed `TerminalSprint` at the Commit Line. Legacy non-datalink missiles remain strictly open-loop.
+- **LRASM Cooperative Autonomous Target Selection (`ATR Auto` / `ATR Focus`, LRASM-Only)**: Exclusively for `AGM-158C` / `RGM-158C` LRASM, missiles entering terminal sprint cooperatively allocate detected live enemy surface warships via onboard seeker echoes + live blue tracks (strictly excluding friendlies, civilians, and sinking hulls), weighted by ship saturation/displacement/role and approach geometry, with in-flight BDA reallocation when ships begin sinking and full preservation of native chaff/jamming ECCM. Switch to **`ATR Focus`** anytime to concentrate all LRASMs on one ship.
 - **Zero-Wait Air Dogleg Sync**: Airborne flights at different distances pickle simultaneously at T=0 and egress immediately while their missiles burn excess TOT time along a range-safe lateral dogleg.
 - **Large-Wave Performance (300+ Missiles)**: Time-sliced 16/frame command injection, chunked lightweight overlay rendering above 96 airborne missiles, O(1) swap-back agent pruning, and a one-click **`Flt` / `Flt-`** airborne overlay toggle.
 - **Movable & Scalable UI**: Drag the **`::`** handle to reposition anywhere on the tactical map (right-click to reset), scale **75%–175%** (`A-` / `100%` / `A+`), and toggle inactive target ghosts (`AllT` / `1T`).
@@ -103,4 +104,5 @@ See [docs/STEAM_WORKSHOP.md](docs/STEAM_WORKSHOP.md) for the Workshop publishing
 - **前置要求**：安装并启用 [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459)（亦兼容旧版 Anchor Chain），在 Mod 管理器同时勾选 **Keel** 与 **Missile Route** 后**完全重启游戏**；不挑 Mod 排序，不含任何第三方 INI 文件。
 - **核心能力**：战术地图左下角点击 **Missile Route +** 打开面板（`::` 可拖动、`75%–175%` 缩放）；支持最多 **20 个独立目标（T1–T20）**、**All Mix** 混打、**1–8 方向**可调扇区（`10°–360°`、`5/10/15/20/30 nm` 末端环）、空射多机队零等待折线补时、300+ 发大波次分帧优化与 **Flt** 在飞叠层开关。
 - **动态追踪与拟真分层**：带数据链弹种（LRASM / MST / NSM / SLAM-ER / 鱼叉 Block II+ `84N`）启用 12 秒蓝方战争迷雾门控动态打击包（丢目标冻结、EMA 阻尼、弹性 TOT、解析解向外折线、末端全速冲刺）；老式 TLAM-C / TASM 保持纯开环；鱼叉按真实型号分层（`84D` 限 3 航点定速开环、`84L` 12 航点定速开环、`84N` 双向数据链）。
+- **LRASM 专属协同自主选目标（`ATR Auto` / `ATR Focus`）**：仅限 `AGM-158C` / `RGM-158C` LRASM，面板一键切换自主分弹（默认 `ATR Auto`）或单舰集火（`ATR Focus`）；末端按舰型/饱和权重/排水量与来袭方位智能分摊给导引头或蓝方探测到的敌方存活军舰（严格排除友军、中立民船和下沉中舰船，不破坏箔条/干扰反制），目标下沉后在飞导弹自动转火。
 - **源码构建与测试**：在 Windows PowerShell 中直接运行 `.\scripts\Build.ps1` 编译、`.\scripts\Test.ps1` 运行离线测试、`.\scripts\Pack-Workshop.ps1` 生成 Steam Workshop 上传目录。

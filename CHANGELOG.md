@@ -2,6 +2,14 @@
 
 All notable changes to **Missile Route** are documented in this file.
 
+## 1.1.0 (2027-01-02)
+- **LRASM Autonomous Cooperative Target Selection (ATR + WDL, LRASM-exclusive)**:
+  - Solves LRASM single-ship pile-on when engaging multi-ship enemy formations with `AGM-158C` / `RGM-158C` LRASM.
+  - Adds a per-target **`ATR Auto` / `ATR Focus`** toggle button on the Missile Route panel (defaults to **`ATR Auto`**; enabled exclusively when LRASM is available). Non-LRASM missiles (TLAM / MST / NSM / SLAM-ER / Harpoon) never redistribute targets.
+  - **Strict Fog-of-War & Native ECCM Preservation**: Builds the shared terminal target picture solely from onboard LRASM seeker echoes (`_sensorEchoesInRange`, active radar + passive ESM) and plotted blue-side `PlottingTable` tracks (including passive sonar contacts) within 35 nm; evaluates hostility via `Taskforce.RelationshipTo` (supporting custom `[Sides]` missions); excludes allies, neutrals, civilian/merchant ships, and already-destroyed/sinking/capsized hulls at both WDL and `SeekerBase.isValidTarget` level; never interferes with native chaff/noisemaker/decoy spoofing (`_lockedOnCountermeasure`).
+  - **High-Value Weighted Geometry-Aware Allocation**: Distributes LRASMs proportionally using each warship's native `MissilesToSaturate`, displacement, role tier (Carrier > Cruiser/AAW > DDG/FFG > small craft), and hull integrity, preferring targets aligned with each missile's approach vector (`<= 60°` off-boresight, never assigning behind the beam), including both multi-waypoint and 0-WP direct launches from Missile Route.
+  - **In-Flight BDA Reallocation**: Automatically retasks remaining LRASMs to surviving warships within 0.25 s as soon as a target starts sinking (`_isSinking` / `_capSized` / `IsDestroyed`), breaks off from dead wrecks if no live warship remains ahead, refreshes terminal steering cleanly out of snake-search/target-lost states, and persists across mission save/load (`MRP_LrasmAtr`).
+
 ## 1.0.0 (2026-12-26)
 - Initial public release (`com.atlas8m.seapower.missileroute`, MIT License).
 - Interactive pre-launch multi-waypoint route planning on the 2D Tactical Display (`Missile Route +` panel, movable via `::` handle, scalable `75%`–`175%`, up to 12 waypoints; realistic 3-waypoint hardware cap on Harpoon Block 1C `84D`).

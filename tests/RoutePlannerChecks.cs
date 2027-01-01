@@ -87,6 +87,7 @@ internal static class RoutePlannerChecks
         CheckClosedLoopMultiLegFlight(plugin);
         CheckMultiAxisTotSimulation(plugin);
         CheckDynamicStrikePackageAndHarpoon(plugin, args[5]);
+        CheckLrasmCooperativeAllocator(plugin);
         CheckLrasmTerminalHandoffGuards(plugin);
         CheckLargeWavePerformanceGuards(plugin);
         CheckPolylineNonMutation(plugin);
@@ -116,7 +117,7 @@ internal static class RoutePlannerChecks
                 "LauncherName", "PresetThis", "PresetFormation", "PresetAll",
                 "PrevAmmo", "AmmoLabel", "NextAmmo", "SalvoLabel", "LauncherScroll", "LauncherList",
                 "Axis1", "AxisMinus", "AxisCountLabel", "AxisPlus", "Axis8", "TotToggle", "IpRadius",
-                "ArcGroup", "ArcMinus", "ArcValue", "ArcPlus", "DirGroup", "DirLeft", "DirReset", "DirRight",
+                "ArcGroup", "ArcMinus", "ArcValue", "ArcPlus", "AtrToggle", "DirGroup", "DirLeft", "DirReset", "DirRight",
                 "Browse", "AddWp", "PickTarget", "Undo", "Clear",
                 "TargetInfo", "RouteMetrics", "StatusText", "CancelTot", "Launch"
             };
@@ -130,8 +131,8 @@ internal static class RoutePlannerChecks
         Type pluginType = plugin.GetType("MissileRoutePlanner.MissileRoutePlannerPlugin", true);
         var attr = (BepInEx.BepInPlugin)Attribute.GetCustomAttribute(pluginType, typeof(BepInEx.BepInPlugin));
         Check(attr != null && attr.GUID == "com.atlas8m.seapower.missileroute" &&
-              attr.Name == "Missile Route" && attr.Version.ToString() == "1.0.0",
-            "BepInPlugin metadata matches Steam release ('com.atlas8m.seapower.missileroute', 'Missile Route', '1.0.0')");
+              attr.Name == "Missile Route" && attr.Version.ToString() == "1.1.0",
+            "BepInPlugin metadata matches release ('com.atlas8m.seapower.missileroute', 'Missile Route', '1.1.0')");
 
         Type patchesType = plugin.GetType("MissileRoutePlanner.RouteGuidancePatches", true);
         MethodInfo compatMethod = patchesType.GetMethod("ApplyRsaRuntimeCompatPatch", Members);
@@ -2467,5 +2468,345 @@ internal static class RoutePlannerChecks
             bool hasSatcom = (bool)interop.GetProperty("HasSatcomProbe", Members).GetValue(null, null);
             Check(hasSatcom, "SATCOMRuntime probe resolved against installed SATCOM.dll");
         }
+    }
+
+    private sealed class MockLrasmMissile
+    {
+        public bool Alive = true;
+        public bool SeekerActive;
+        public bool Spoofed;
+        public bool IntendedTargetDead;
+        public GeoPosition Pos;
+        public double HeadingDeg;
+        public object AssignedTarget;
+        public int PushCount;
+        public int ClearDeadCount;
+    }
+
+    private sealed class MockWarship
+    {
+        public string Name;
+        public bool Alive = true;
+        public bool Sinking;
+        public GeoPosition Pos;
+        public double Weight;
+    }
+
+    private class MockLrasmWdlProxy : DispatchProxy
+    {
+        public List<MockWarship> DetectedShips = new List<MockWarship>();
+        public Type CandidateType;
+
+        public static object Create(Assembly plugin, out MockLrasmWdlProxy proxy)
+        {
+            Type iface = plugin.GetType("MissileRoutePlanner.ILrasmWdlAdapter", true);
+            MethodInfo create = typeof(DispatchProxy).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetGenericArguments().Length == 2)
+                .MakeGenericMethod(iface, typeof(MockLrasmWdlProxy));
+            object instance = create.Invoke(null, null);
+            proxy = (MockLrasmWdlProxy)instance;
+            proxy.CandidateType = plugin.GetType("MissileRoutePlanner.LrasmCandidateTarget", true);
+            return instance;
+        }
+
+        protected override object Invoke(MethodInfo targetMethod, object[] args)
+        {
+            switch (targetMethod.Name)
+            {
+                case "IsMissileAlive":
+                    return args[0] is MockLrasmMissile m1 && m1.Alive;
+                case "IsSeekerActive":
+                    return args[0] is MockLrasmMissile m1b && m1b.SeekerActive;
+                case "IsSpoofedByCountermeasure":
+                    return args[0] is MockLrasmMissile m2 && m2.Spoofed;
+                case "IsCurrentIntendedTargetDead":
+                    return args[0] is MockLrasmMissile m2b && m2b.IntendedTargetDead;
+                case "GetMissileGeo":
+                    return args[0] is MockLrasmMissile m3 ? m3.Pos : GeoPosition.zero;
+                case "GetMissileHeadingDeg":
+                    return args[0] is MockLrasmMissile m4 ? m4.HeadingDeg : 0.0;
+                case "IsTargetValidLiveWarship":
+                    return args[0] is MockWarship w1 && w1.Alive && !w1.Sinking;
+                case "ComputeTargetWeight":
+                    return args[0] is MockWarship w2 ? w2.Weight : 1.0;
+                case "CollectDetectedTargets":
+                {
+                    var outList = (System.Collections.IList)args[4];
+                    outList.Clear();
+                    foreach (var s in DetectedShips)
+                    {
+                        if (!s.Alive || s.Sinking) continue;
+                        object c = Activator.CreateInstance(CandidateType);
+                        CandidateType.GetField("TargetHandle", Members).SetValue(c, s);
+                        CandidateType.GetField("Position", Members).SetValue(c, s.Pos);
+                        CandidateType.GetField("VelocityUnity", Members).SetValue(c, Vector3.zero);
+                        CandidateType.GetField("PriorityWeight", Members).SetValue(c, s.Weight);
+                        CandidateType.GetField("AssignedCount", Members).SetValue(c, 0);
+                        outList.Add(c);
+                    }
+                    return null;
+                }
+                case "PushTargetAssignment":
+                {
+                    if (args[0] is MockLrasmMissile m5)
+                    {
+                        m5.AssignedTarget = args[1];
+                        m5.IntendedTargetDead = false;
+                        m5.PushCount++;
+                    }
+                    return null;
+                }
+                case "ClearDeadTarget":
+                {
+                    if (args[0] is MockLrasmMissile m6)
+                    {
+                        m6.AssignedTarget = null;
+                        m6.IntendedTargetDead = false;
+                        m6.ClearDeadCount++;
+                    }
+                    return null;
+                }
+                default:
+                    return null;
+            }
+        }
+    }
+
+    private static void CheckLrasmCooperativeAllocator(Assembly plugin)
+    {
+        Type catalog = plugin.GetType("MissileRoutePlanner.TomahawkCatalog", true);
+        Type alloc = plugin.GetType("MissileRoutePlanner.LrasmCooperativeAllocator", true);
+        Type liveAdapter = plugin.GetType("MissileRoutePlanner.LiveLrasmWdlAdapter", true);
+        Type routeType = plugin.GetType("MissileRoutePlanner.ActiveMissileRoute", true);
+        Type mathType = plugin.GetType("MissileRoutePlanner.RouteMath", true);
+
+        MethodInfo isLrasm = catalog.GetMethod("IsLrasmAmmoId", Members);
+        MethodInfo calcWeight = liveAdapter.GetMethod("ComputePriorityWeightCore", Members);
+        MethodInfo offsetGeo = mathType.GetMethod("OffsetGeo", Members);
+        MethodInfo bearingDeg = mathType.GetMethod("BearingDeg", Members);
+
+        // 1. LRASM-only exclusivity filter.
+        Check((bool)isLrasm.Invoke(null, new object[] { "usn_agm_158c" }) &&
+              (bool)isLrasm.Invoke(null, new object[] { "usn_rgm_158c" }) &&
+              (bool)isLrasm.Invoke(null, new object[] { "agm-158c" }) &&
+              (bool)isLrasm.Invoke(null, new object[] { "rgm-158c" }),
+            "IsLrasmAmmoId matches AGM-158C and RGM-158C LRASM variants");
+        Check(!(bool)isLrasm.Invoke(null, new object[] { "usn_rgm_109e" }) &&
+              !(bool)isLrasm.Invoke(null, new object[] { "usn_rgm_109e5" }) &&
+              !(bool)isLrasm.Invoke(null, new object[] { "usn_rgm_184a" }) &&
+              !(bool)isLrasm.Invoke(null, new object[] { "usn_agm_84k" }) &&
+              !(bool)isLrasm.Invoke(null, new object[] { "usn_agm_84n" }) &&
+              !(bool)isLrasm.Invoke(null, new object[] { "usn_agm_158a" }),
+            "IsLrasmAmmoId strictly excludes MST, TLAM, NSM, SLAM-ER, Harpoon 84N, and land-attack JASSM 158A");
+
+        // 2. High-value target priority weighting (CVN > CGN > DDG > FFG, damaged tapers down).
+        double wCvn = (double)calcWeight.Invoke(null, new object[] { 16f, 100000f, true, false, 100f });
+        double wCg = (double)calcWeight.Invoke(null, new object[] { 14f, 11500f, false, true, 100f });
+        double wDdg = (double)calcWeight.Invoke(null, new object[] { 10f, 7500f, false, false, 100f });
+        double wFfg = (double)calcWeight.Invoke(null, new object[] { 2f, 1320f, false, false, 100f });
+        double wCvnDamaged = (double)calcWeight.Invoke(null, new object[] { 16f, 100000f, true, false, 20f });
+        Check(wCvn > wCg && wCg > wDdg && wDdg > wFfg && wCvnDamaged < wCvn * 0.7,
+            "LRASM ATR weights rank CVN > CG > DDG > FFG and taper heavily damaged ships");
+
+        // 3. Cooperative allocation of 16 LRASMs from 8 axes vs 4-ship CSG (CVN + 2 DDGs + FFG),
+        //    all initially aimed at DDG1 — verifies zero single-target pile-on, HVU weighting, and mid-course protection!
+        alloc.GetMethod("ResetAll", Members).Invoke(null, null);
+        MockLrasmWdlProxy proxy;
+        object adapter = MockLrasmWdlProxy.Create(plugin, out proxy);
+
+        GeoPosition fleetCenter = new GeoPosition(30.0, 15.0, 0.0);
+        var shipCvn = new MockWarship { Name = "CVN", Pos = fleetCenter, Weight = wCvn };
+        var shipDdg1 = new MockWarship { Name = "DDG1", Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 45.0, 2.0 }), Weight = wDdg };
+        var shipDdg2 = new MockWarship { Name = "DDG2", Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 225.0, 2.0 }), Weight = wDdg };
+        var shipFfg = new MockWarship { Name = "FFG", Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 135.0, 2.2 }), Weight = wFfg };
+        var shipFarOtherTheater = new MockWarship { Name = "FarShip", Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 90.0, 95.0 }), Weight = wCvn };
+        proxy.DetectedShips.AddRange(new[] { shipCvn, shipDdg1, shipDdg2, shipFfg, shipFarOtherTheater });
+
+        MethodInfo register = alloc.GetMethod("RegisterMissile", Members);
+        MethodInfo notifyTerm = alloc.GetMethod("NotifyTerminalSprintEntered", Members);
+        MethodInfo tick = alloc.GetMethod("Tick", Members);
+
+        var missiles = new List<MockLrasmMissile>();
+        var routes = new List<object>();
+        for (int i = 0; i < 16; i++)
+        {
+            double brgFromFleet = (i % 8) * 45.0;
+            GeoPosition mPos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, brgFromFleet, 16.0 });
+            double hdgToFleet = (double)bearingDeg.Invoke(null, new object[] { mPos, fleetCenter });
+            var m = new MockLrasmMissile { Pos = mPos, HeadingDeg = hdgToFleet };
+            object r = Activator.CreateInstance(routeType, Members, null, new object[]
+            {
+                new List<GeoPosition> { mPos }, mPos, 0, 0.0, 0, true, fleetCenter,
+                0, brgFromFleet, 16.0, 0.0, true, false, true
+            }, null);
+            missiles.Add(m);
+            routes.Add(r);
+            register.Invoke(null, new object[] { m, r, shipDdg1, fleetCenter });
+        }
+
+        // Still in MidCourse -> allocator must NOT divert missiles before Commit Line!
+        int pushedMid = (int)tick.Invoke(null, new object[] { 10.0, 0.5f, adapter });
+        Check(pushedMid == 0 && missiles.All(x => x.AssignedTarget == null),
+            "LRASM WDL does not divert missiles during MidCourse before entering TerminalSprint");
+
+        // Enter TerminalSprint on all 16 missiles; also verify x0 pause (simDelta=0) does zero work.
+        for (int i = 0; i < 16; i++)
+        {
+            routeType.GetField("Completed", Members).SetValue(routes[i], true);
+            notifyTerm.Invoke(null, new object[] { missiles[i] });
+        }
+        int pausedPush = (int)tick.Invoke(null, new object[] { 10.5, 0.0f, adapter });
+        Check(pausedPush == 0, "LRASM WDL respects x0 pause (simDelta=0 does zero work)");
+
+        int pushedTerm = (int)tick.Invoke(null, new object[] { 10.5, 0.5f, adapter });
+        int onCvn = missiles.Count(x => ReferenceEquals(x.AssignedTarget, shipCvn));
+        int onDdg1 = missiles.Count(x => ReferenceEquals(x.AssignedTarget, shipDdg1));
+        int onDdg2 = missiles.Count(x => ReferenceEquals(x.AssignedTarget, shipDdg2));
+        int onFfg = missiles.Count(x => ReferenceEquals(x.AssignedTarget, shipFfg));
+        int onFar = missiles.Count(x => ReferenceEquals(x.AssignedTarget, shipFarOtherTheater));
+        Check(pushedTerm == 16 && onCvn > 0 && onDdg1 > 0 && onDdg2 > 0 && onFfg > 0 && onFar == 0,
+            string.Format("16 LRASMs cooperatively distribute across all 4 fleet warships (CVN={0}, DDG1={1}, DDG2={2}, FFG={3}) and ignore 95nm distant theater",
+                onCvn, onDdg1, onDdg2, onFfg));
+        Check(onCvn > onFfg && onCvn >= onDdg2,
+            string.Format("LRASM HVU weighting allocates largest share to Carrier (CVN={0} > FFG={1})", onCvn, onFfg));
+
+        // 4. Chaff spoofing protection + Commit Impact Lock (<2.5 nm) + Sinking BDA reallocation!
+        var cvnMissiles = missiles.Where(x => ReferenceEquals(x.AssignedTarget, shipCvn)).ToList();
+        var ddg1Missiles = missiles.Where(x => ReferenceEquals(x.AssignedTarget, shipDdg1)).ToList();
+        MockLrasmMissile chaffed = cvnMissiles[0];
+        chaffed.Spoofed = true;
+        int chaffPushBefore = chaffed.PushCount;
+
+        MockLrasmMissile closeLocked = ddg1Missiles[0];
+        closeLocked.Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { shipDdg1.Pos, 180.0, 1.8 });
+        closeLocked.HeadingDeg = (double)bearingDeg.Invoke(null, new object[] { closeLocked.Pos, shipDdg1.Pos });
+
+        // Carrier starts sinking -> all non-spoofed LRASMs targeting CVN immediately retask to live escorts!
+        shipCvn.Sinking = true;
+        int retasked = (int)tick.Invoke(null, new object[] { 12.5, 0.5f, adapter });
+        int remainingOnCvn = missiles.Count(x => !x.Spoofed && ReferenceEquals(x.AssignedTarget, shipCvn));
+        Check(retasked >= cvnMissiles.Count - 1 && remainingOnCvn == 0,
+            "when Carrier starts sinking, all non-spoofed LRASMs targeting it immediately reallocate via WDL (retasked=" + retasked + ")");
+        Check(chaffed.PushCount == chaffPushBefore,
+            "chaff-spoofed LRASM is never pulled off its decoy by WDL (preserves native ECCM)");
+        Check(ReferenceEquals(closeLocked.AssignedTarget, shipDdg1),
+            "LRASM inside 2.5 nm impact commit lock stays committed to its live target");
+
+        // 5. Behind-the-beam safety guard: missile flying AWAY from all ships (>90 deg off-boresight) is NOT assigned.
+        var behindMissile = new MockLrasmMissile
+        {
+            Pos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 0.0, 10.0 }),
+            HeadingDeg = 0.0 // flying North, away from fleet to the South (180 deg off!)
+        };
+        register.Invoke(null, new object[] { behindMissile, null, null, fleetCenter });
+        tick.Invoke(null, new object[] { 14.5, 0.5f, adapter });
+        Check(behindMissile.AssignedTarget == null,
+            "behind-the-beam guard prevents assigning targets >85 deg off-boresight (avoids TerminalApproach self-destruct)");
+
+        // 6. 360-missile massive wave distribution + O(1) swap-back pruning.
+        alloc.GetMethod("ResetAll", Members).Invoke(null, null);
+        proxy.DetectedShips.Clear();
+        var nineShips = new List<MockWarship>();
+        for (int s = 0; s < 9; s++)
+        {
+            GeoPosition sp = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, s * 40.0, 2.5 });
+            nineShips.Add(new MockWarship { Name = "S" + s, Pos = sp, Weight = s == 0 ? wCvn : wDdg });
+        }
+        proxy.DetectedShips.AddRange(nineShips);
+        var wave360 = new List<MockLrasmMissile>(360);
+        for (int i = 0; i < 360; i++)
+        {
+            double brg = (i % 8) * 45.0;
+            GeoPosition mp = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, brg, 18.0 });
+            var m = new MockLrasmMissile { Pos = mp, HeadingDeg = (double)bearingDeg.Invoke(null, new object[] { mp, fleetCenter }) };
+            wave360.Add(m);
+            register.Invoke(null, new object[] { m, null, nineShips[0], fleetCenter });
+        }
+        int pushed360 = (int)tick.Invoke(null, new object[] { 50.0, 0.5f, adapter });
+        bool allNineCovered = nineShips.All(s => wave360.Any(m => ReferenceEquals(m.AssignedTarget, s)));
+        int count0 = wave360.Count(m => ReferenceEquals(m.AssignedTarget, nineShips[0]));
+        int countOtherMax = nineShips.Skip(1).Max(s => wave360.Count(m => ReferenceEquals(m.AssignedTarget, s)));
+        Check(pushed360 == 360 && allNineCovered && count0 > countOtherMax,
+            string.Format("360-LRASM massive salvo spreads cleanly across all 9 warships (CVN={0}, maxEscort={1})", count0, countOtherMax));
+
+        for (int i = 0; i < 180; i++) wave360[i].Alive = false;
+        tick.Invoke(null, new object[] { 52.0, 0.5f, adapter });
+        int activeAfterPrune = (int)alloc.GetProperty("ActiveCount", Members).GetValue(null, null);
+        Check(activeAfterPrune == 180,
+            "O(1) swap-back pruning removes 180 destroyed LRASMs cleanly (remaining ActiveCount=180)");
+
+        // 7. Seeker dead-ship & non-hostile rejection core (SeekerBase.isValidTarget postfix) preserves native chaff!
+        MethodInfo rejectCore = alloc.GetMethod("ShouldRejectSeekerTargetCore", Members);
+        Check((bool)rejectCore.Invoke(null, new object[] { true, false, true, true, false }) &&
+              (bool)rejectCore.Invoke(null, new object[] { true, false, false, true, false }) &&
+              !(bool)rejectCore.Invoke(null, new object[] { true, false, false, true, true }) &&
+              !(bool)rejectCore.Invoke(null, new object[] { true, true, false, false, false }) &&
+              !(bool)rejectCore.Invoke(null, new object[] { false, false, true, true, false }),
+            "SeekerBase.isValidTarget filter rejects destroyed/sinking hulls and non-hostile vessels for ATR-Auto LRASM while preserving chaff and non-LRASM/ATR-Focus");
+
+        // 8. 0-WP direct LRASM launch: binds cleanly via RouteRegistry, waits at 180 nm, activates inside 42 nm,
+        //    reports recent assignment age for EnterSearchMode hold, and clears dead intended targets when none live ahead!
+        alloc.GetMethod("ResetAll", Members).Invoke(null, null);
+        proxy.DetectedShips.Clear();
+        var liveEscort = new MockWarship { Name = "DDG-Live", Pos = fleetCenter, Weight = wDdg };
+        proxy.DetectedShips.Add(liveEscort);
+
+        var zeroWpFarPos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 180.0, 180.0 });
+        var zeroWpClosePos = (GeoPosition)offsetGeo.Invoke(null, new object[] { fleetCenter, 180.0, 36.0 });
+        var zeroWpMissile = new MockLrasmMissile
+        {
+            Pos = zeroWpFarPos,
+            HeadingDeg = (double)bearingDeg.Invoke(null, new object[] { zeroWpFarPos, fleetCenter }),
+            SeekerActive = false,
+            IntendedTargetDead = true
+        };
+        object zeroWpRoute = Activator.CreateInstance(routeType, Members, null, new object[]
+        {
+            new List<GeoPosition>(), zeroWpFarPos, 0, 0.0, 0, true, fleetCenter,
+            0, 0.0, 0.0, 0.0, true, false, true
+        }, null);
+        bool zeroWpCompleted = (bool)routeType.GetField("Completed", Members).GetValue(zeroWpRoute);
+        bool zeroWpHasInter = (bool)routeType.GetProperty("HasActiveIntermediate", Members).GetValue(zeroWpRoute, null);
+        register.Invoke(null, new object[] { zeroWpMissile, zeroWpRoute, null, fleetCenter });
+
+        int pushedFar = (int)tick.Invoke(null, new object[] { 60.0, 0.5f, adapter });
+        Check(zeroWpCompleted && !zeroWpHasInter && pushedFar == 0 && zeroWpMissile.AssignedTarget == null,
+            "0-WP direct LRASM route stays mid-course no-op and does not divert at 180 nm");
+
+        zeroWpMissile.Pos = zeroWpClosePos;
+        zeroWpMissile.HeadingDeg = (double)bearingDeg.Invoke(null, new object[] { zeroWpClosePos, fleetCenter });
+        int pushedClose = (int)tick.Invoke(null, new object[] { 62.0, 0.5f, adapter });
+        MethodInfo getAge = alloc.GetMethod("TryGetRecentAssignmentAge", Members);
+        object[] ageArgs = new object[] { zeroWpMissile, 63.5, 0.0 };
+        bool hasAge = (bool)getAge.Invoke(null, ageArgs);
+        double ageVal = (double)ageArgs[2];
+        Check(pushedClose == 1 && ReferenceEquals(zeroWpMissile.AssignedTarget, liveEscort) && hasAge && Math.Abs(ageVal - 1.5) < 1e-6,
+            "0-WP direct LRASM activates WDL inside 42 nm, retasks onto live escort, and reports 1.5s assignment age");
+
+        // Now sink the last live ship -> trailing missile with dead intended target gets ClearDeadTarget instead of hitting wreck!
+        liveEscort.Sinking = true;
+        zeroWpMissile.IntendedTargetDead = true;
+        tick.Invoke(null, new object[] { 64.0, 0.5f, adapter });
+        Check(zeroWpMissile.ClearDeadCount == 1 && zeroWpMissile.AssignedTarget == null,
+            "when last enemy ship sinks, LRASM with dead intended target calls ClearDeadTarget to break off from sinking wreck");
+
+        // Verify RouteRegistry allows 0-WP binding ONLY when lrasmAutoSelect=true (never for non-LRASM 0-WP).
+        Type registry = plugin.GetType("MissileRoutePlanner.RouteRegistry", true);
+        registry.GetMethod("ResetAll", Members).Invoke(null, null);
+        MethodInfo bindTask16 = registry.GetMethods(Members).First(m => m.Name == "BindTaskRoute" && m.GetParameters().Length == 16);
+        MethodInfo tryGetBinding = registry.GetMethod("TryGetTaskBinding", Members);
+        var taskNoAtr = (EngageTask)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EngageTask));
+        var taskWithAtr = (EngageTask)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EngageTask));
+        bindTask16.Invoke(null, new object[] { taskNoAtr, new List<GeoPosition>(), 0.0, 0.0, 0, false, GeoPosition.zero, 0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true, false });
+        bindTask16.Invoke(null, new object[] { taskWithAtr, new List<GeoPosition>(), 0.0, 0.0, 0, true, fleetCenter, 0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true, true });
+        object[] bArgs1 = new object[] { taskNoAtr, null };
+        object[] bArgs2 = new object[] { taskWithAtr, null };
+        bool gotNoAtr = (bool)tryGetBinding.Invoke(null, bArgs1);
+        bool gotWithAtr = (bool)tryGetBinding.Invoke(null, bArgs2);
+        Check(!gotNoAtr && gotWithAtr,
+            "RouteRegistry binds 0-WP EngageTask exclusively when LrasmAutoSelect=true (0-WP non-LRASM stays untouched)");
+        registry.GetMethod("ResetAll", Members).Invoke(null, null);
+
+        alloc.GetMethod("ResetAll", Members).Invoke(null, null);
     }
 }

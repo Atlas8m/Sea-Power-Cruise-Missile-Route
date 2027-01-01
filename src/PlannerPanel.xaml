@@ -173,6 +173,8 @@
                     <Button x:Name="ArcValue" Content="360&#x00B0;" Style="{StaticResource MiniTool}" MinWidth="42" Padding="4,1" Margin="0,0,1,0"/>
                     <Button x:Name="ArcPlus" Content="+" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0"/>
                 </StackPanel>
+                <Button x:Name="AtrToggle" Grid.Column="1" Content="ATR Auto" Style="{StaticResource MiniTool}"
+                        Padding="5,1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,4,0"/>
                 <StackPanel x:Name="DirGroup" Grid.Column="2" Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
                     <TextBlock Text="Dir" FontSize="11" Foreground="#B8CCD0" VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <Button x:Name="DirLeft" Content="-" Style="{StaticResource MiniTool}" MinWidth="18" Margin="0,0,1,0"/>

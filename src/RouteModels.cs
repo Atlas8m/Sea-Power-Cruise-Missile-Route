@@ -22,6 +22,7 @@ namespace MissileRoutePlanner
         internal const string TotOffKey = "MRP_TotOff";
         internal const string NoThrottleKey = "MRP_NoThrottle";
         internal const string TermSprintKey = "MRP_TermSprint";
+        internal const string LrasmAtrKey = "MRP_LrasmAtr";
 
         internal static string EncodeSingleGeo(GeoPosition geo)
         {
@@ -93,12 +94,13 @@ namespace MissileRoutePlanner
         internal readonly double RingRadiusNmi;
         internal readonly double TotOffsetFromPackageSec;
         internal readonly bool SupportsMidCourseThrottle;
+        internal readonly bool LrasmAutoSelect;
         private int launchedShots;
 
         internal TaskRouteBinding(IList<GeoPosition> waypoints, double totArrivalTime, double perShotSpacingSeconds)
             : this(waypoints, totArrivalTime, perShotSpacingSeconds,
                    waypoints != null ? waypoints.Count : 0, false, GeoPosition.zero,
-                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true)
+                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true, false)
         {
         }
 
@@ -110,7 +112,7 @@ namespace MissileRoutePlanner
             bool hasAnchorTarget,
             GeoPosition anchorTargetGeo)
             : this(waypoints, totArrivalTime, perShotSpacingSeconds, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
-                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true)
+                   0, 0.0, false, 0.0, 0.0, 0.0, 0.0, true, false)
         {
         }
 
@@ -129,9 +131,32 @@ namespace MissileRoutePlanner
             double ringRadiusNmi,
             double totOffsetFromPackageSec,
             bool supportsMidCourseThrottle)
+            : this(waypoints, totArrivalTime, perShotSpacingSeconds, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                   dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg, flankRadiusNmi,
+                   ringRadiusNmi, totOffsetFromPackageSec, supportsMidCourseThrottle, false)
         {
-            Waypoints = new List<GeoPosition>(waypoints.Count);
-            for (int i = 0; i < waypoints.Count; i++) Waypoints.Add(waypoints[i]);
+        }
+
+        internal TaskRouteBinding(
+            IList<GeoPosition> waypoints,
+            double totArrivalTime,
+            double perShotSpacingSeconds,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            bool hasStandbyFlank,
+            double flankBearingDeg,
+            double flankRadiusNmi,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool supportsMidCourseThrottle,
+            bool lrasmAutoSelect)
+        {
+            int wpCount = waypoints != null ? waypoints.Count : 0;
+            Waypoints = new List<GeoPosition>(wpCount);
+            for (int i = 0; i < wpCount; i++) Waypoints.Add(waypoints[i]);
             TotArrivalTime = totArrivalTime;
             PerShotSpacingSeconds = perShotSpacingSeconds > 0.0 ? perShotSpacingSeconds : 0.0;
             BranchStartIndex = branchStartIndex < 0 ? 0 : (branchStartIndex > Waypoints.Count ? Waypoints.Count : branchStartIndex);
@@ -145,6 +170,7 @@ namespace MissileRoutePlanner
             RingRadiusNmi = ringRadiusNmi;
             TotOffsetFromPackageSec = totOffsetFromPackageSec;
             SupportsMidCourseThrottle = supportsMidCourseThrottle;
+            LrasmAutoSelect = lrasmAutoSelect;
         }
 
         internal int TakeNextShotIndex()
@@ -173,6 +199,7 @@ namespace MissileRoutePlanner
         internal double DynamicVelEastKts;
         internal bool SupportsMidCourseThrottle = true;
         internal bool TerminalSprintLocked;
+        internal bool LrasmAutoSelect;
         internal double LastDynamicShiftSimTime;
         internal int CurrentIndex;
         internal GeoPosition PrevAnchor;
@@ -237,10 +264,32 @@ namespace MissileRoutePlanner
             double totOffsetFromPackageSec,
             bool supportsMidCourseThrottle,
             bool terminalSprintLocked)
+            : this(waypoints, launchAnchor, startIndex, totArrivalTime, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                   dynamicPackageId, axisBearingDeg, ringRadiusNmi, totOffsetFromPackageSec,
+                   supportsMidCourseThrottle, terminalSprintLocked, false)
         {
-            BaseWaypoints = new List<GeoPosition>(waypoints.Count);
-            Waypoints = new List<GeoPosition>(waypoints.Count);
-            for (int i = 0; i < waypoints.Count; i++)
+        }
+
+        internal ActiveMissileRoute(
+            IList<GeoPosition> waypoints,
+            GeoPosition launchAnchor,
+            int startIndex,
+            double totArrivalTime,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool supportsMidCourseThrottle,
+            bool terminalSprintLocked,
+            bool lrasmAutoSelect)
+        {
+            int wpCount = waypoints != null ? waypoints.Count : 0;
+            BaseWaypoints = new List<GeoPosition>(wpCount);
+            Waypoints = new List<GeoPosition>(wpCount);
+            for (int i = 0; i < wpCount; i++)
             {
                 BaseWaypoints.Add(waypoints[i]);
                 Waypoints.Add(waypoints[i]);
@@ -254,6 +303,7 @@ namespace MissileRoutePlanner
             TotOffsetFromPackageSec = totOffsetFromPackageSec;
             SupportsMidCourseThrottle = supportsMidCourseThrottle;
             TerminalSprintLocked = terminalSprintLocked;
+            LrasmAutoSelect = lrasmAutoSelect;
             LastDynamicShiftSimTime = -100.0;
             PrevAnchor = launchAnchor;
             CurrentIndex = startIndex < 0 ? 0 : startIndex;
@@ -347,6 +397,7 @@ namespace MissileRoutePlanner
         internal double SectorArcDeg = MultiAxisPlanner.DefaultSectorArcDeg;
         internal double SectorRotationDeg = 0.0;
         internal bool TotSyncEnabled = true;
+        internal bool LrasmAutoSelect = true;
         internal bool BranchesCustomEdited;
         internal bool HasTarget;
         internal GeoPosition TargetGeo;
@@ -747,6 +798,7 @@ namespace MissileRoutePlanner
                 next.Draft.IpRadiusNmi = prev.Draft.IpRadiusNmi;
                 next.Draft.SectorArcDeg = prev.Draft.SectorArcDeg;
                 next.Draft.SectorRotationDeg = prev.Draft.SectorRotationDeg;
+                next.Draft.LrasmAutoSelect = prev.Draft.LrasmAutoSelect;
             }
             Slots.Add(next);
             ActiveIndex = Slots.Count - 1;
@@ -900,11 +952,35 @@ namespace MissileRoutePlanner
             double totOffsetFromPackageSec,
             bool supportsMidCourseThrottle)
         {
-            if (task == null || waypoints == null || waypoints.Count == 0) return;
+            BindTaskRoute(
+                task, waypoints, totArrivalTime, perShotSpacingSeconds, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg, flankRadiusNmi,
+                ringRadiusNmi, totOffsetFromPackageSec, supportsMidCourseThrottle, false);
+        }
+
+        internal static void BindTaskRoute(
+            EngageTask task,
+            IList<GeoPosition> waypoints,
+            double totArrivalTime,
+            double perShotSpacingSeconds,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            bool hasStandbyFlank,
+            double flankBearingDeg,
+            double flankRadiusNmi,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool supportsMidCourseThrottle,
+            bool lrasmAutoSelect)
+        {
+            if (task == null || ((waypoints == null || waypoints.Count == 0) && !lrasmAutoSelect)) return;
             var binding = new TaskRouteBinding(
                 waypoints, totArrivalTime, perShotSpacingSeconds, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
                 dynamicPackageId, axisBearingDeg, hasStandbyFlank, flankBearingDeg, flankRadiusNmi,
-                ringRadiusNmi, totOffsetFromPackageSec, supportsMidCourseThrottle);
+                ringRadiusNmi, totOffsetFromPackageSec, supportsMidCourseThrottle, lrasmAutoSelect);
             lock (Sync)
             {
                 taskRoutes.Remove(task);
@@ -919,10 +995,11 @@ namespace MissileRoutePlanner
             if (task == null) return false;
             lock (Sync)
             {
-                if (taskRoutes.TryGetValue(task, out binding) && binding != null && binding.Waypoints.Count > 0)
+                if (taskRoutes.TryGetValue(task, out binding) && binding != null &&
+                    (binding.Waypoints.Count > 0 || binding.LrasmAutoSelect))
                     return true;
                 if (task._uid > 0 && taskRoutesByUid.TryGetValue(task._uid, out binding) &&
-                    binding != null && binding.Waypoints.Count > 0)
+                    binding != null && (binding.Waypoints.Count > 0 || binding.LrasmAutoSelect))
                 {
                     taskRoutes.Remove(task);
                     taskRoutes.Add(task, binding);
@@ -935,7 +1012,7 @@ namespace MissileRoutePlanner
         internal static bool TryGetTaskRoute(EngageTask task, out List<GeoPosition> waypoints)
         {
             TaskRouteBinding binding;
-            if (TryGetTaskBinding(task, out binding))
+            if (TryGetTaskBinding(task, out binding) && binding.Waypoints.Count > 0)
             {
                 waypoints = binding.Waypoints;
                 return true;
@@ -987,11 +1064,35 @@ namespace MissileRoutePlanner
             bool supportsMidCourseThrottle,
             bool terminalSprintLocked)
         {
-            if (missile == null || waypoints == null || waypoints.Count == 0) return null;
+            return BindMissileRoute(
+                missile, waypoints, launchAnchor, startIndex, totArrivalTime,
+                branchStartIndex, hasAnchorTarget, anchorTargetGeo,
+                dynamicPackageId, axisBearingDeg, ringRadiusNmi, totOffsetFromPackageSec,
+                supportsMidCourseThrottle, terminalSprintLocked, false);
+        }
+
+        internal static ActiveMissileRoute BindMissileRoute(
+            Missile missile,
+            IList<GeoPosition> waypoints,
+            GeoPosition launchAnchor,
+            int startIndex,
+            double totArrivalTime,
+            int branchStartIndex,
+            bool hasAnchorTarget,
+            GeoPosition anchorTargetGeo,
+            int dynamicPackageId,
+            double axisBearingDeg,
+            double ringRadiusNmi,
+            double totOffsetFromPackageSec,
+            bool supportsMidCourseThrottle,
+            bool terminalSprintLocked,
+            bool lrasmAutoSelect)
+        {
+            if (missile == null || ((waypoints == null || waypoints.Count == 0) && !lrasmAutoSelect)) return null;
             var route = new ActiveMissileRoute(
                 waypoints, launchAnchor, startIndex, totArrivalTime, branchStartIndex, hasAnchorTarget, anchorTargetGeo,
                 dynamicPackageId, axisBearingDeg, ringRadiusNmi, totOffsetFromPackageSec,
-                supportsMidCourseThrottle, terminalSprintLocked);
+                supportsMidCourseThrottle, terminalSprintLocked, lrasmAutoSelect);
             lock (Sync)
             {
                 ConditionalWeakTable<Missile, ActiveMissileRoute> table = missileRoutes;

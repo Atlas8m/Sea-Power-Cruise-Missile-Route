@@ -245,6 +245,10 @@ namespace MissileRoutePlanner
                 missile._lastWaypointPosition = missile._geoPosition;
                 missile.CreateWaypoints();
             }
+            if (route.LrasmAutoSelect)
+            {
+                LrasmCooperativeAllocator.NotifyTerminalSprintEntered(missile);
+            }
         }
 
         public void ReleaseMissileVisual(object missileRef)

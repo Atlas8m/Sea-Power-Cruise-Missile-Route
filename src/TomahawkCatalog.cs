@@ -181,6 +181,18 @@ namespace MissileRoutePlanner
                    MatchesTokenPrefix(name, "rgm_84n");
         }
 
+        // LRASM (AGM-158C / RGM-158C): exclusive autonomous cooperative target selection (ATR + WDL).
+        internal static bool IsLrasmAmmoId(string ammoId)
+        {
+            if (string.IsNullOrEmpty(ammoId)) return false;
+            string name = Path.GetFileNameWithoutExtension(ammoId.Trim()).ToLowerInvariant();
+            if (name.Length == 0) return false;
+            return MatchesTokenPrefix(name, "agm-158c") ||
+                   MatchesTokenPrefix(name, "agm_158c") ||
+                   MatchesTokenPrefix(name, "rgm-158c") ||
+                   MatchesTokenPrefix(name, "rgm_158c");
+        }
+
         internal const int HarpoonBlock1CMaxWaypoints = 3;
 
         internal static int GetMaxWaypointsForAmmo(string ammoId)
